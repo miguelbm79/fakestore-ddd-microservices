@@ -18,8 +18,6 @@ export interface FakeStoreClientOptions {
   readonly retryBaseDelayMs: number;
   readonly circuitBreaker: CircuitBreaker;
   readonly logger: Logger;
-  /** Injectable for tests; defaults to the global fetch at call time. */
-  readonly fetch?: typeof fetch;
 }
 
 const MAX_RETRY_DELAY_MS = 2_000;
@@ -94,10 +92,9 @@ export class FakeStoreClient {
   }
 
   private async request(url: URL): Promise<unknown> {
-    const fetchFn = this.options.fetch ?? globalThis.fetch;
     const startedAt = performance.now();
 
-    const response = await fetchFn(url, {
+    const response = await fetch(url, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(this.options.timeoutMs),
     });

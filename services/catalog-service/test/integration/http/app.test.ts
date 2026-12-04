@@ -3,13 +3,18 @@ import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../../../src/interfaces/http/app.js';
 import { PROBLEM_CONTENT_TYPE } from '../../../src/interfaces/http/problem-details.js';
+import { createInMemoryCatalog } from '../../helpers/in-memory-catalog.js';
 import { createSilentLogger } from '../../helpers/silent-logger.js';
 
 const SERVICE_NAME = 'catalog-service';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function buildApp(): ReturnType<typeof createApp> {
-  return createApp({ logger: createSilentLogger(), serviceName: SERVICE_NAME });
+  return createApp({
+    logger: createSilentLogger(),
+    serviceName: SERVICE_NAME,
+    catalog: createInMemoryCatalog(),
+  });
 }
 
 describe('HTTP app', () => {

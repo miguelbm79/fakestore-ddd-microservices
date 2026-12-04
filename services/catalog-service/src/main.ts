@@ -1,3 +1,4 @@
+import { createCatalogUseCases } from './composition-root.js';
 import { loadConfig } from './infrastructure/config/env.js';
 import { createLogger } from './infrastructure/logging/logger.js';
 import { registerGracefulShutdown } from './infrastructure/server/graceful-shutdown.js';
@@ -24,7 +25,11 @@ function bootstrap(): void {
     process.exit(1);
   });
 
-  const app = createApp({ logger, serviceName: config.serviceName });
+  const app = createApp({
+    logger,
+    serviceName: config.serviceName,
+    catalog: createCatalogUseCases({ config, logger }),
+  });
   const server = app.listen(config.port, (error) => {
     if (error) {
       logger.fatal({ err: error }, 'Failed to start HTTP server');
