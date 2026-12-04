@@ -1,4 +1,9 @@
-export type ErrorCode = 'NOT_FOUND' | 'VALIDATION_ERROR';
+export type ErrorCode =
+  | 'NOT_FOUND'
+  | 'VALIDATION_ERROR'
+  | 'DOMAIN_RULE_VIOLATION'
+  | 'UPSTREAM_ERROR'
+  | 'UPSTREAM_UNAVAILABLE';
 
 export interface ValidationIssue {
   readonly field: string;
@@ -29,6 +34,23 @@ export class ValidationError extends AppError {
   constructor(
     message: string,
     public readonly issues: readonly ValidationIssue[] = [],
+  ) {
+    super(message);
+  }
+}
+
+/** An external system answered with an error or with data we cannot understand. */
+export class UpstreamServiceError extends AppError {
+  public readonly code = 'UPSTREAM_ERROR';
+}
+
+/** An external system is considered down (for example, its circuit breaker is open). */
+export class UpstreamUnavailableError extends AppError {
+  public readonly code = 'UPSTREAM_UNAVAILABLE';
+
+  constructor(
+    message: string,
+    public readonly retryAfterSeconds: number,
   ) {
     super(message);
   }

@@ -1,12 +1,20 @@
-import type { ErrorRequestHandler } from 'express';
+import type { ErrorRequestHandler, Request, Response } from 'express';
 import type { Logger } from 'pino';
 
-import { AppError, ValidationError, type ErrorCode } from '../../../shared/errors/app-error.js';
+import {
+  AppError,
+  UpstreamUnavailableError,
+  ValidationError,
+  type ErrorCode,
+} from '../../../shared/errors/app-error.js';
 import { buildProblem, getRequestId, sendProblem } from '../problem-details.js';
 
 const HTTP_STATUS_BY_ERROR_CODE: Readonly<Record<ErrorCode, number>> = {
   NOT_FOUND: 404,
   VALIDATION_ERROR: 400,
+  DOMAIN_RULE_VIOLATION: 422,
+  UPSTREAM_ERROR: 502,
+  UPSTREAM_UNAVAILABLE: 503,
 };
 
 const INTERNAL_SERVER_ERROR = 500;
@@ -33,6 +41,27 @@ function isHttpClientError(error: unknown): error is HttpClientError {
   );
 }
 
+function sendAppError(error: AppError, req: Request, res: Response, logger: Logger): void {
+  const status = HTTP_STATUS_BY_ERROR_CODE[error.code];
+
+  if (status >= INTERNAL_SERVER_ERROR) {
+    logger.warn({ err: error, requestId: getRequestId(req) }, 'Upstream dependency failed');
+  }
+  if (error instanceof UpstreamUnavailableError) {
+    res.setHeader('Retry-After', String(error.retryAfterSeconds));
+  }
+
+  sendProblem(
+    res,
+    buildProblem(req, {
+      status,
+      code: error.code,
+      detail: error.message,
+      errors: error instanceof ValidationError ? error.issues : [],
+    }),
+  );
+}
+
 /**
  * Single place that translates errors into HTTP responses.
  * Expected errors keep their message; unexpected ones are logged and hidden from the client.
@@ -40,16 +69,7 @@ function isHttpClientError(error: unknown): error is HttpClientError {
 export function createErrorHandler(logger: Logger): ErrorRequestHandler {
   return (error: unknown, req, res, _next) => {
     if (error instanceof AppError) {
-      const issues = error instanceof ValidationError ? error.issues : [];
-      sendProblem(
-        res,
-        buildProblem(req, {
-          status: HTTP_STATUS_BY_ERROR_CODE[error.code],
-          code: error.code,
-          detail: error.message,
-          errors: issues,
-        }),
-      );
+      sendAppError(error, req, res, logger);
       return;
     }
 
