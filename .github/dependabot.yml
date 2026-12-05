@@ -26,7 +26,8 @@ updates:
         patterns: ['*']
 
   - package-ecosystem: docker
-    directory: /
+    # Node.js base images (root Dockerfile) and the nginx base image of the web app.
+    directories: [/, /apps/web]
     schedule:
       interval: weekly
       day: monday
