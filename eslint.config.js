@@ -58,6 +58,10 @@ export default defineConfig(
   {
     files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
     extends: [tseslint.configs.disableTypeChecked],
+    rules: {
+      // Plain JavaScript (scripts and config files) has no type annotations.
+      '@typescript-eslint/explicit-function-return-type': 'off',
+    },
   },
   prettier,
 );

@@ -6,8 +6,11 @@
 
 ARG NODE_VERSION=26
 
-# ---- base: pinned runtime shared by every stage -----------------------------------------------
-FROM node:${NODE_VERSION}-alpine AS base
+# ---- toolchain: runs on the BUILD machine's platform, even for arm64 images ---------------------
+# Installing and compiling natively is much faster than under emulation. It is safe because
+# every dependency is pure JavaScript: if a native addon is ever added, run prod-deps on the
+# target platform instead.
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS toolchain
 WORKDIR /app
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false \
     NPM_CONFIG_FUND=false \
@@ -15,7 +18,7 @@ ENV NPM_CONFIG_UPDATE_NOTIFIER=false \
 
 # ---- manifests: only package.json files and the lockfile --------------------------------------
 # Dependency layers are cached until one of these files changes, not on every code change.
-FROM base AS manifests
+FROM toolchain AS manifests
 COPY package.json package-lock.json ./
 COPY packages/service-kit/package.json packages/service-kit/
 COPY services/api-gateway/package.json services/api-gateway/
@@ -40,8 +43,8 @@ ARG SERVICE
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --omit=dev --ignore-scripts -w @fakestore/${SERVICE}
 
-# ---- runtime: compiled code + production dependencies, nothing else ---------------------------
-FROM base AS runtime
+# ---- runtime: compiled code + production dependencies, nothing else (target platform) ---------
+FROM node:${NODE_VERSION}-alpine AS runtime
 ARG SERVICE
 ARG PORT
 LABEL org.opencontainers.image.source="https://github.com/miguelbm79/fakestore-ddd-microservices" \
@@ -49,6 +52,7 @@ LABEL org.opencontainers.image.source="https://github.com/miguelbm79/fakestore-d
       org.opencontainers.image.licenses="MIT"
 ENV NODE_ENV=production \
     PORT=${PORT}
+WORKDIR /app
 
 COPY --from=prod-deps /app/package.json ./
 COPY --from=prod-deps /app/node_modules ./node_modules
