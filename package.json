@@ -29,7 +29,7 @@
     "prepare": "husky",
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose down",
-    "secrets:generate": "npm run keys:generate -w @fakestore/identity-service -- --out secrets/jwt-private-key.pem",
+    "secrets:generate": "npm run keys:generate -w @fakestore/identity-service -- --docker-secret",
     "stack:up": "docker compose up -d --build --wait",
     "stack:up:stub": "docker compose -f docker-compose.yml -f docker-compose.stub.yml up -d --build --wait",
     "stack:down": "docker compose down --remove-orphans",
