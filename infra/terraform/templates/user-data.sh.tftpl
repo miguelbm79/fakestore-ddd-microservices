@@ -1,0 +1,45 @@
+#!/bin/bash
+# First boot of the fakestore host (Amazon Linux 2023, arm64). Rendered by Terraform; it only
+# prepares the machine. Deployments arrive later through SSM Run Command (infra/deploy/deploy.sh).
+set -euo pipefail
+exec > >(tee -a /var/log/fakestore-first-boot.log) 2>&1
+
+# --- Docker Engine and the Compose plugin (pinned version, verified checksum) ------------------
+dnf install -y docker
+install -d /usr/local/lib/docker/cli-plugins
+curl -fsSL --retry 5 -o /tmp/docker-compose \
+  "https://github.com/docker/compose/releases/download/v${compose_version}/docker-compose-linux-aarch64"
+echo "${compose_sha256}  /tmp/docker-compose" | sha256sum --check --strict
+install -m 0755 /tmp/docker-compose /usr/local/lib/docker/cli-plugins/docker-compose
+rm -f /tmp/docker-compose
+systemctl enable --now docker
+
+# --- 1 GiB of swap: headroom for a 2 GiB instance during image pulls ---------------------------
+if [ ! -f /swapfile ]; then
+  fallocate -l 1G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+swapon -a
+
+# --- Data volume for PostgreSQL: format only the first time, then mount it ---------------------
+device="/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${data_volume_id}"
+for _ in $(seq 1 60); do
+  [ -e "$device" ] && break
+  sleep 5
+done
+if [ ! -e "$device" ]; then
+  echo "The data volume was not attached in time" >&2
+  exit 1
+fi
+if ! blkid "$device" > /dev/null; then
+  mkfs.xfs "$device"
+fi
+uuid="$(blkid -s UUID -o value "$device")"
+install -d /var/lib/fakestore
+grep -q "$uuid" /etc/fstab || echo "UUID=$uuid /var/lib/fakestore xfs defaults,nofail 0 2" >> /etc/fstab
+mount -a
+install -d ${postgres_data_dir} /opt/fakestore
+
+echo "First boot finished"

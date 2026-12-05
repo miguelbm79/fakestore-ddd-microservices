@@ -9,6 +9,15 @@ playwright-report/
 test-results/
 blob-report/
 
+# Terraform (state lives in S3; never commit local state, plans or variable files)
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+*.tfvars
+crash.log
+release.tgz
+
 # Environment and secrets
 .env
 .env.*

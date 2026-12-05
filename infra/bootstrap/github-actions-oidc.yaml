@@ -1,0 +1,249 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  One-time bootstrap for fakestore-ddd-microservices: lets GitHub Actions deploy with short-lived
+  OIDC credentials (no access keys anywhere) and keeps the Terraform state. Deploy it once from
+  the CloudFormation console; Terraform manages everything else (see infra/README.md).
+
+Parameters:
+  GitHubOwner:
+    Type: String
+    Default: miguelbm79
+    Description: GitHub user or organization that owns the repository.
+  GitHubRepository:
+    Type: String
+    Default: fakestore-ddd-microservices
+    Description: Repository allowed to deploy.
+  GitHubEnvironment:
+    Type: String
+    Default: production
+    Description: >-
+      Only jobs that run in this GitHub environment (which requires an approval) can assume the
+      deploy role.
+  CreateOidcProvider:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: Set to false if the account already has the token.actions.githubusercontent.com provider.
+
+Conditions:
+  ShouldCreateOidcProvider: !Equals [!Ref CreateOidcProvider, 'true']
+
+Resources:
+  # Lets AWS trust tokens that GitHub Actions issues to a running workflow.
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: ShouldCreateOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      ThumbprintList:
+        - 6938fd4d98bab03faadb97b34396831e3780aea1
+        - 1c58a3a8518e8759bf075b76b750d4f2df264fcd
+
+  # Terraform state: private, encrypted, versioned (a bad apply can be rolled back), TLS only.
+  StateBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub fakestore-tfstate-${AWS::AccountId}-${AWS::Region}
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+            BucketKeyEnabled: true
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-state-versions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 90
+
+  StateBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref StateBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt StateBucket.Arn
+              - !Sub '${StateBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  # Upper limit for every role that the deploy role creates. Whatever policies Terraform attaches,
+  # those roles can only do what the EC2 host needs (Systems Manager, pull images, write logs,
+  # read releases and secrets) and never touch IAM: the deploy role cannot escalate through them.
+  WorkloadPermissionsBoundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: fakestore-workload-boundary
+      Description: Maximum permissions for roles created by the fakestore deploy pipeline.
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: SystemsManagerAgent
+            Effect: Allow
+            Action:
+              - ssm:DescribeAssociation
+              - ssm:DescribeDocument
+              - ssm:GetDeployablePatchSnapshotForInstance
+              - ssm:GetDocument
+              - ssm:GetManifest
+              - ssm:GetParameter
+              - ssm:GetParameters
+              - ssm:ListAssociations
+              - ssm:ListInstanceAssociations
+              - ssm:PutComplianceItems
+              - ssm:PutConfigurePackageResult
+              - ssm:PutInventory
+              - ssm:UpdateAssociationStatus
+              - ssm:UpdateInstanceAssociationStatus
+              - ssm:UpdateInstanceInformation
+              - ssmmessages:CreateControlChannel
+              - ssmmessages:CreateDataChannel
+              - ssmmessages:OpenControlChannel
+              - ssmmessages:OpenDataChannel
+              - ec2messages:AcknowledgeMessage
+              - ec2messages:DeleteMessage
+              - ec2messages:FailMessage
+              - ec2messages:GetEndpoint
+              - ec2messages:GetMessages
+              - ec2messages:SendReply
+            Resource: '*'
+          - Sid: PullImagesWriteLogsReadReleases
+            Effect: Allow
+            Action:
+              - ecr:GetAuthorizationToken
+              - ecr:BatchCheckLayerAvailability
+              - ecr:BatchGetImage
+              - ecr:GetDownloadUrlForLayer
+              - logs:CreateLogStream
+              - logs:DescribeLogStreams
+              - logs:PutLogEvents
+              - s3:GetObject
+              - kms:Decrypt
+            Resource: '*'
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: fakestore-github-deploy
+      Description: Assumed by GitHub Actions (OIDC) to deploy fakestore-ddd-microservices.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - ShouldCreateOidcProvider
+                - !Ref GitHubOidcProvider
+                - !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                # Only this repository, and only jobs in the approved environment.
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOwner}/${GitHubRepository}:environment:${GitHubEnvironment}
+      # Every AWS service except IAM, Organizations and account settings...
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/PowerUserAccess
+      Policies:
+        # ...plus the IAM actions Terraform needs for the instance role, limited to fakestore-*
+        # roles that carry the permissions boundary above.
+        - PolicyName: manage-fakestore-roles
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: WriteRolesOnlyWithBoundary
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/fakestore-*
+                Condition:
+                  StringEquals:
+                    iam:PermissionsBoundary: !Ref WorkloadPermissionsBoundary
+              - Sid: ReadAndDeleteRoles
+                Effect: Allow
+                Action:
+                  - iam:GetRole
+                  - iam:GetRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListInstanceProfilesForRole
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:UpdateRole
+                  - iam:UpdateRoleDescription
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:DeleteRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/fakestore-*
+              - Sid: InstanceProfiles
+                Effect: Allow
+                Action:
+                  - iam:CreateInstanceProfile
+                  - iam:DeleteInstanceProfile
+                  - iam:GetInstanceProfile
+                  - iam:AddRoleToInstanceProfile
+                  - iam:RemoveRoleFromInstanceProfile
+                  - iam:TagInstanceProfile
+                  - iam:UntagInstanceProfile
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:instance-profile/fakestore-*
+              - Sid: ReadManagedPolicies
+                Effect: Allow
+                Action:
+                  - iam:GetPolicy
+                  - iam:GetPolicyVersion
+                Resource: '*'
+              - Sid: PassRolesToEc2Only
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/fakestore-*
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: ec2.amazonaws.com
+              - Sid: KeepTheBoundary
+                Effect: Deny
+                Action:
+                  - iam:DeleteRolePermissionsBoundary
+                  - iam:PutRolePermissionsBoundary
+                Resource: '*'
+              - Sid: NeverChangeThisPipeline
+                Effect: Deny
+                Action: 'iam:*'
+                Resource:
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/fakestore-github-deploy
+                  - !Sub arn:aws:iam::${AWS::AccountId}:policy/fakestore-workload-boundary
+
+Outputs:
+  DeployRoleArn:
+    Description: Set it as the AWS_ROLE_ARN variable of the GitHub environment "production".
+    Value: !GetAtt DeployRole.Arn
+  StateBucketName:
+    Description: Terraform state bucket (the deploy workflow derives this name on its own).
+    Value: !Ref StateBucket
+  WorkloadPermissionsBoundaryArn:
+    Description: Permissions boundary that every fakestore role must carry.
+    Value: !Ref WorkloadPermissionsBoundary

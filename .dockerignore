@@ -22,3 +22,4 @@ secrets
 **/playwright-report
 **/test-results
 **/*.log
+infra
