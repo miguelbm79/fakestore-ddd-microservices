@@ -1,14 +1,13 @@
 import type { RequestHandler } from 'express';
 
+import { CUSTOMER_ID_HEADER } from '@fakestore/service-kit/http';
+
 import {
   InvalidTokenError,
   KeySetUnavailableError,
   type TokenVerifier,
 } from '../../security/token-verifier.js';
 import { authenticationUnavailable, unauthorized } from '../http-error.js';
-
-/** Identity header that downstream services trust. Only the gateway may set it. */
-export const CUSTOMER_ID_HEADER = 'x-customer-id';
 
 const BEARER_TOKEN = /^Bearer\s+(\S+)$/i;
 
@@ -17,6 +16,8 @@ const BEARER_TOKEN = /^Bearer\s+(\S+)$/i;
  * impersonate another customer by setting x-customer-id themselves.
  */
 export const stripIdentityHeaders: RequestHandler = (req, _res, next) => {
+  // Literal key on purpose (no dynamic delete); it is CUSTOMER_ID_HEADER, the header
+  // downstream services trust and only the gateway may set.
   delete req.headers['x-customer-id'];
   next();
 };

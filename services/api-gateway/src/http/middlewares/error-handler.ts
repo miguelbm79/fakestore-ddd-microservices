@@ -1,8 +1,9 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import type { Logger } from 'pino';
 
+import { buildProblem, getRequestId, sendProblem } from '@fakestore/service-kit/http';
+
 import { HttpError } from '../http-error.js';
-import { buildProblem, getRequestId, sendProblem } from '../problem-details.js';
 
 const UNAUTHORIZED = 401;
 const INTERNAL_SERVER_ERROR = 500;

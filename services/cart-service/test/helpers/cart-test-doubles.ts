@@ -1,10 +1,12 @@
 import type { Clock, EventPublisher, ProductCatalog } from '../../src/application/ports.js';
 import type { CartEvent } from '../../src/domain/cart/cart-events.js';
 import type { ProductSnapshot } from '../../src/domain/cart/cart-item.js';
-import type { CartRepository } from '../../src/domain/cart/cart-repository.js';
+import {
+  ConcurrentModificationError,
+  type CartRepository,
+} from '../../src/domain/cart/cart-repository.js';
 import { Cart } from '../../src/domain/cart/cart.js';
 import type { CustomerId, ProductId } from '../../src/domain/cart/identifiers.js';
-import { ConcurrentModificationError } from '../../src/shared/errors/app-error.js';
 
 function copyOf(cart: Cart, version: number): Cart {
   return Cart.rehydrate({

@@ -1,9 +1,10 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
 
+import { parseOrThrow } from '@fakestore/service-kit/http';
+
 import type { CatalogUseCases } from '../../../application/catalog/catalog-use-cases.js';
 import { SORT_ORDERS } from '../../../domain/product/product-repository.js';
-import { parseOrThrow } from '../validation.js';
 
 const MAX_LIMIT = 100;
 const MAX_CATEGORY_LENGTH = 50;

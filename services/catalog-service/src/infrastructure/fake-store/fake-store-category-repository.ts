@@ -1,8 +1,9 @@
 import type { Logger } from 'pino';
 
+import { UpstreamServiceError } from '@fakestore/service-kit/errors';
+
 import type { CategoryName } from '../../domain/category/category-name.js';
 import type { CategoryRepository } from '../../domain/category/category-repository.js';
-import { UpstreamServiceError } from '../../shared/errors/app-error.js';
 import type { FakeStoreClient } from './fake-store-client.js';
 import { translateCategory } from './fake-store-translator.js';
 

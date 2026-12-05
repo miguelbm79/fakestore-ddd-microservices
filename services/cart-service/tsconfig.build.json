@@ -3,7 +3,9 @@
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "dist",
-    "noEmit": false
+    "noEmit": false,
+    // Compile against the built kit (dist/*.d.ts), not its TypeScript source.
+    "customConditions": []
   },
   "include": ["src"]
 }

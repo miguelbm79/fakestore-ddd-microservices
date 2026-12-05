@@ -1,10 +1,10 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
 
+import { customerIdFrom, parseOrThrow } from '@fakestore/service-kit/http';
+
 import type { CartUseCases } from '../../../application/cart/cart-use-cases.js';
 import type { CartView } from '../../../application/cart/cart-view.js';
-import { customerIdFrom } from '../customer-identity.js';
-import { parseOrThrow } from '../validation.js';
 
 /**
  * The HTTP layer only checks the SHAPE of the input (types). Business limits such as

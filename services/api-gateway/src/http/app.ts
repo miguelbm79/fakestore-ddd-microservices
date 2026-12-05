@@ -3,12 +3,13 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 
+import { createRequestLogger, REQUEST_ID_HEADER } from '@fakestore/service-kit/http';
+
 import type { GatewayConfig } from '../config/env.js';
 import type { TokenVerifier } from '../security/token-verifier.js';
 import { createAuthenticate, stripIdentityHeaders } from './middlewares/authentication.js';
 import { createErrorHandler, notFoundHandler } from './middlewares/error-handler.js';
 import { createRateLimiter } from './middlewares/rate-limit.js';
-import { createRequestLogger, REQUEST_ID_HEADER } from './middlewares/request-logger.js';
 import { createHealthRouter } from './routes/health.routes.js';
 import { createServiceProxy, SERVICE_ROUTES } from './routes/service-routes.js';
 

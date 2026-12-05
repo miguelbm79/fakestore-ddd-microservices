@@ -1,15 +1,13 @@
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { UpstreamServiceError, UpstreamUnavailableError } from '@fakestore/service-kit/errors';
+import { runWithRequestContext } from '@fakestore/service-kit/http';
+import { CircuitBreaker } from '@fakestore/service-kit/resilience';
+
 import { ProductId } from '../../../src/domain/cart/identifiers.js';
 import { isCatalogOutage } from '../../../src/infrastructure/catalog/catalog-errors.js';
 import { CatalogHttpClient } from '../../../src/infrastructure/catalog/catalog-http-client.js';
-import { CircuitBreaker } from '../../../src/infrastructure/resilience/circuit-breaker.js';
-import { runWithRequestContext } from '../../../src/shared/request-context.js';
-import {
-  UpstreamServiceError,
-  UpstreamUnavailableError,
-} from '../../../src/shared/errors/app-error.js';
 import {
   CATALOG_TEST_URL,
   catalogProduct,

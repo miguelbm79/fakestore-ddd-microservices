@@ -1,13 +1,11 @@
+import { NotFoundError } from '@fakestore/service-kit/errors';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CartUseCases } from '../../../src/application/cart/cart-use-cases.js';
 import { createCartUseCases } from '../../../src/application/cart/create-cart-use-cases.js';
 import { EmptyCartCheckoutError } from '../../../src/domain/cart/cart-errors.js';
+import { ConcurrentModificationError } from '../../../src/domain/cart/cart-repository.js';
 import { InvalidQuantityError } from '../../../src/domain/cart/quantity.js';
-import {
-  ConcurrentModificationError,
-  NotFoundError,
-} from '../../../src/shared/errors/app-error.js';
 import { aProduct, NOW } from '../../fixtures/cart-fixtures.js';
 import {
   FakeProductCatalog,

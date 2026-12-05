@@ -1,4 +1,5 @@
-import type { ErrorCode } from '../../shared/errors/app-error.js';
+import type { ErrorCode } from '@fakestore/service-kit/errors';
+
 import { DomainError } from '../shared/domain-error.js';
 import type { CartId, ProductId } from './identifiers.js';
 

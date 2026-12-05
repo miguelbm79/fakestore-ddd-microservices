@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 
-import { buildProblem, sendProblem } from '../problem-details.js';
+import { buildProblem, sendProblem } from '@fakestore/service-kit/http';
 
 const TOO_MANY_REQUESTS = 429;
 

@@ -1,6 +1,6 @@
 # 5. No shared runtime code between services
 
-- Status: Accepted
+- Status: Superseded by [ADR 0015](0015-microservice-chassis-package.md)
 - Date: 2026-12-04
 
 ## Context

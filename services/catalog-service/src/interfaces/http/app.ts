@@ -2,12 +2,15 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 
+import {
+  createErrorHandler,
+  createHealthRouter,
+  createRequestLogger,
+  notFoundHandler,
+} from '@fakestore/service-kit/http';
+
 import type { CatalogUseCases } from '../../application/catalog/catalog-use-cases.js';
-import { createErrorHandler } from './middlewares/error-handler.js';
-import { notFoundHandler } from './middlewares/not-found.js';
-import { createRequestLogger } from './middlewares/request-logger.js';
 import { createCatalogRouter } from './routes/catalog.routes.js';
-import { createHealthRouter } from './routes/health.routes.js';
 
 const JSON_BODY_LIMIT = '100kb';
 

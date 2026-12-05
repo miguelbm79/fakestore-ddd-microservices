@@ -1,5 +1,7 @@
 import type { Logger } from 'pino';
 
+import { CircuitBreaker } from '@fakestore/service-kit/resilience';
+
 import type { CatalogUseCases } from './application/catalog/catalog-use-cases.js';
 import { GetProductUseCase } from './application/catalog/get-product.use-case.js';
 import { ListCategoriesUseCase } from './application/catalog/list-categories.use-case.js';
@@ -12,7 +14,6 @@ import { FakeStoreCategoryRepository } from './infrastructure/fake-store/fake-st
 import { FakeStoreClient } from './infrastructure/fake-store/fake-store-client.js';
 import { isFakeStoreOutage } from './infrastructure/fake-store/fake-store-errors.js';
 import { FakeStoreProductRepository } from './infrastructure/fake-store/fake-store-product-repository.js';
-import { CircuitBreaker } from './infrastructure/resilience/circuit-breaker.js';
 
 export interface CompositionOptions {
   readonly config: AppConfig;

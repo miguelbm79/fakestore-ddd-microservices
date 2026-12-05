@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { NotFoundError, UpstreamServiceError } from '@fakestore/service-kit/errors';
+
 import { GetUserProfileUseCase } from '../../../src/application/get-user-profile.use-case.js';
 import { InvalidCredentialsError, LoginUseCase } from '../../../src/application/login.use-case.js';
 import type { CredentialsVerifier, TokenIssuer } from '../../../src/application/ports.js';
 import type { UserDirectory } from '../../../src/domain/user/user-directory.js';
 import { User, UserId, type Username } from '../../../src/domain/user/user.js';
 import { Username as UsernameVO } from '../../../src/domain/user/user.js';
-import { NotFoundError, UpstreamServiceError } from '../../../src/shared/errors/app-error.js';
 
 const JOHN = User.create({
   id: UserId.create(1),

@@ -1,7 +1,8 @@
+import { NotFoundError } from '@fakestore/service-kit/errors';
+
 import { CategoryName } from '../../domain/category/category-name.js';
 import type { CategoryRepository } from '../../domain/category/category-repository.js';
 import type { ProductRepository, SortOrder } from '../../domain/product/product-repository.js';
-import { NotFoundError } from '../../shared/errors/app-error.js';
 import { toProductDto, type ProductDto } from './product-dto.js';
 
 export interface ListProductsByCategoryInput {

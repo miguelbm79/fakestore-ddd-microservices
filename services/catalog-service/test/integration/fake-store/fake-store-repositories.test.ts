@@ -1,17 +1,15 @@
 import { delay, http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { UpstreamServiceError, UpstreamUnavailableError } from '@fakestore/service-kit/errors';
+import { CircuitBreaker } from '@fakestore/service-kit/resilience';
+
 import { CategoryName } from '../../../src/domain/category/category-name.js';
 import { ProductId } from '../../../src/domain/product/product-id.js';
 import { FakeStoreCategoryRepository } from '../../../src/infrastructure/fake-store/fake-store-category-repository.js';
 import { FakeStoreClient } from '../../../src/infrastructure/fake-store/fake-store-client.js';
 import { isFakeStoreOutage } from '../../../src/infrastructure/fake-store/fake-store-errors.js';
 import { FakeStoreProductRepository } from '../../../src/infrastructure/fake-store/fake-store-product-repository.js';
-import { CircuitBreaker } from '../../../src/infrastructure/resilience/circuit-breaker.js';
-import {
-  UpstreamServiceError,
-  UpstreamUnavailableError,
-} from '../../../src/shared/errors/app-error.js';
 import {
   backpackPayload,
   braceletPayload,

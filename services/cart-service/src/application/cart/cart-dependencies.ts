@@ -1,7 +1,8 @@
+import { NotFoundError } from '@fakestore/service-kit/errors';
+
 import type { CartRepository } from '../../domain/cart/cart-repository.js';
 import type { Cart } from '../../domain/cart/cart.js';
 import type { CustomerId } from '../../domain/cart/identifiers.js';
-import { NotFoundError } from '../../shared/errors/app-error.js';
 import type { Clock, EventPublisher } from '../ports.js';
 import { toCartView, type CartView } from './cart-view.js';
 

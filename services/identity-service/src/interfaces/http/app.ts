@@ -2,10 +2,13 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 
-import { createErrorHandler } from './middlewares/error-handler.js';
-import { notFoundHandler } from './middlewares/not-found.js';
-import { createRequestLogger } from './middlewares/request-logger.js';
-import { createHealthRouter } from './routes/health.routes.js';
+import {
+  createErrorHandler,
+  createHealthRouter,
+  createRequestLogger,
+  notFoundHandler,
+} from '@fakestore/service-kit/http';
+
 import { createIdentityRouter, type IdentityRouterDependencies } from './routes/identity.routes.js';
 
 const JSON_BODY_LIMIT = '10kb';

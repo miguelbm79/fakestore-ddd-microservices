@@ -1,23 +1,25 @@
+import { readFileSync } from 'node:fs';
+
+import {
+  InvalidConfigurationError,
+  baseEnvironmentShape,
+  deepFreeze,
+  integer,
+  parseEnvironment,
+  type BaseConfig,
+  type HttpDependencyConfig,
+} from '@fakestore/service-kit/config';
 import { z } from 'zod';
+
+export { InvalidConfigurationError } from '@fakestore/service-kit/config';
 
 export const SERVICE_NAME = 'identity-service';
 
-const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
-const NODE_ENVIRONMENTS = ['development', 'test', 'production'] as const;
-const MAX_PORT = 65_535;
 const ONE_DAY_IN_SECONDS = 86_400;
-
-export type LogLevel = (typeof LOG_LEVELS)[number];
-export type NodeEnvironment = (typeof NODE_ENVIRONMENTS)[number];
-
-const integer = (min: number, max: number, fallback: number): z.ZodDefault<z.ZodCoercedNumber> =>
-  z.coerce.number().int().min(min).max(max).default(fallback);
 
 const environmentSchema = z
   .object({
-    NODE_ENV: z.enum(NODE_ENVIRONMENTS).default('development'),
-    PORT: integer(1, MAX_PORT, 3003),
-    LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+    ...baseEnvironmentShape(3003),
     FAKE_STORE_BASE_URL: z.url().default('https://fakestoreapi.com'),
     FAKE_STORE_TIMEOUT_MS: integer(100, 30_000, 3_000),
     FAKE_STORE_MAX_RETRIES: integer(0, 5, 1),
@@ -28,30 +30,32 @@ const environmentSchema = z
     JWT_AUDIENCE: z.string().min(1).default('fakestore-api'),
     JWT_ACCESS_TOKEN_TTL_SECONDS: integer(60, ONE_DAY_IN_SECONDS, 900),
     /** PKCS#8 PEM. "\n" sequences are accepted so the key fits in one env line. */
-    JWT_PRIVATE_KEY: z.string().optional(),
+    JWT_PRIVATE_KEY: z.string().min(1).optional(),
+    /** Path to a PEM file, e.g. a Docker secret mounted at /run/secrets/jwt_private_key. */
+    JWT_PRIVATE_KEY_FILE: z.string().min(1).optional(),
   })
-  .refine((env) => env.NODE_ENV !== 'production' || Boolean(env.JWT_PRIVATE_KEY), {
-    error: 'JWT_PRIVATE_KEY is required in production.',
-    path: ['JWT_PRIVATE_KEY'],
-  });
+  .refine((env) => !(env.JWT_PRIVATE_KEY && env.JWT_PRIVATE_KEY_FILE), {
+    error: 'Set either JWT_PRIVATE_KEY or JWT_PRIVATE_KEY_FILE, not both.',
+    path: ['JWT_PRIVATE_KEY_FILE'],
+  })
+  .refine(
+    (env) =>
+      env.NODE_ENV !== 'production' || Boolean(env.JWT_PRIVATE_KEY ?? env.JWT_PRIVATE_KEY_FILE),
+    {
+      error: 'JWT_PRIVATE_KEY or JWT_PRIVATE_KEY_FILE is required in production.',
+      path: ['JWT_PRIVATE_KEY'],
+    },
+  );
 
 type Environment = z.output<typeof environmentSchema>;
 
-export interface AppConfig {
-  readonly serviceName: string;
-  readonly nodeEnv: NodeEnvironment;
-  readonly port: number;
-  readonly logLevel: LogLevel;
-  readonly fakeStore: {
-    readonly baseUrl: string;
-    readonly timeoutMs: number;
-    readonly maxRetries: number;
-    readonly retryBaseDelayMs: number;
-    readonly circuitBreaker: {
-      readonly failureThreshold: number;
-      readonly resetTimeoutMs: number;
-    };
-  };
+/** Reads a secret file; injectable so tests do not touch the file system. */
+export type SecretFileReader = (path: string) => string;
+
+const readSecretFile: SecretFileReader = (path) => readFileSync(path, 'utf8');
+
+export interface AppConfig extends BaseConfig {
+  readonly fakeStore: HttpDependencyConfig;
   readonly jwt: {
     readonly issuer: string;
     readonly audience: string;
@@ -60,14 +64,20 @@ export interface AppConfig {
   };
 }
 
-export class InvalidConfigurationError extends Error {
-  constructor(details: string) {
-    super(`Invalid environment configuration:\n${details}`);
-    this.name = 'InvalidConfigurationError';
+function resolvePrivateKeyPem(env: Environment, readFile: SecretFileReader): string | null {
+  if (env.JWT_PRIVATE_KEY_FILE) {
+    try {
+      return readFile(env.JWT_PRIVATE_KEY_FILE).trim();
+    } catch (error) {
+      throw new InvalidConfigurationError(
+        `JWT_PRIVATE_KEY_FILE could not be read (${env.JWT_PRIVATE_KEY_FILE}): ${String(error)}`,
+      );
+    }
   }
+  return env.JWT_PRIVATE_KEY?.replaceAll(String.raw`\n`, '\n') ?? null;
 }
 
-function toAppConfig(env: Environment): AppConfig {
+function toAppConfig(env: Environment, readFile: SecretFileReader): AppConfig {
   return {
     serviceName: SERVICE_NAME,
     nodeEnv: env.NODE_ENV,
@@ -87,26 +97,15 @@ function toAppConfig(env: Environment): AppConfig {
       issuer: env.JWT_ISSUER,
       audience: env.JWT_AUDIENCE,
       accessTokenTtlSeconds: env.JWT_ACCESS_TOKEN_TTL_SECONDS,
-      privateKeyPem: env.JWT_PRIVATE_KEY?.replace(/\\n/g, '\n') ?? null,
+      privateKeyPem: resolvePrivateKeyPem(env, readFile),
     },
   };
 }
 
-function deepFreeze<T extends object>(value: T): Readonly<T> {
-  for (const nested of Object.values(value)) {
-    if (typeof nested === 'object' && nested !== null) {
-      deepFreeze(nested as object);
-    }
-  }
-  return Object.freeze(value);
-}
-
 /** Reads and validates environment variables once, at startup (fail fast). */
-export function loadConfig(environment: NodeJS.ProcessEnv = process.env): AppConfig {
-  const parsed = environmentSchema.safeParse(environment);
-
-  if (!parsed.success) {
-    throw new InvalidConfigurationError(z.prettifyError(parsed.error));
-  }
-  return deepFreeze(toAppConfig(parsed.data));
+export function loadConfig(
+  environment: NodeJS.ProcessEnv = process.env,
+  readFile: SecretFileReader = readSecretFile,
+): AppConfig {
+  return deepFreeze(toAppConfig(parseEnvironment(environmentSchema, environment), readFile));
 }

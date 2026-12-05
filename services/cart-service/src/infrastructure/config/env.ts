@@ -1,21 +1,19 @@
+import {
+  baseEnvironmentShape,
+  deepFreeze,
+  integer,
+  parseEnvironment,
+  type BaseConfig,
+  type HttpDependencyConfig,
+} from '@fakestore/service-kit/config';
 import { z } from 'zod';
+
+export { InvalidConfigurationError } from '@fakestore/service-kit/config';
 
 export const SERVICE_NAME = 'cart-service';
 
-const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
-const NODE_ENVIRONMENTS = ['development', 'test', 'production'] as const;
-const MAX_PORT = 65_535;
-
-export type LogLevel = (typeof LOG_LEVELS)[number];
-export type NodeEnvironment = (typeof NODE_ENVIRONMENTS)[number];
-
-const integer = (min: number, max: number, fallback: number): z.ZodDefault<z.ZodCoercedNumber> =>
-  z.coerce.number().int().min(min).max(max).default(fallback);
-
 const environmentSchema = z.object({
-  NODE_ENV: z.enum(NODE_ENVIRONMENTS).default('development'),
-  PORT: integer(1, MAX_PORT, 3002),
-  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  ...baseEnvironmentShape(3002),
   // Required on purpose: no credentials are hard-coded in the source.
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   DATABASE_POOL_MAX: integer(1, 100, 10),
@@ -30,33 +28,13 @@ const environmentSchema = z.object({
 
 type Environment = z.output<typeof environmentSchema>;
 
-export interface AppConfig {
-  readonly serviceName: string;
-  readonly nodeEnv: NodeEnvironment;
-  readonly port: number;
-  readonly logLevel: LogLevel;
+export interface AppConfig extends BaseConfig {
   readonly database: {
     readonly url: string;
     readonly poolMax: number;
     readonly migrateOnStart: boolean;
   };
-  readonly catalog: {
-    readonly baseUrl: string;
-    readonly timeoutMs: number;
-    readonly maxRetries: number;
-    readonly retryBaseDelayMs: number;
-    readonly circuitBreaker: {
-      readonly failureThreshold: number;
-      readonly resetTimeoutMs: number;
-    };
-  };
-}
-
-export class InvalidConfigurationError extends Error {
-  constructor(details: string) {
-    super(`Invalid environment configuration:\n${details}`);
-    this.name = 'InvalidConfigurationError';
-  }
+  readonly catalog: HttpDependencyConfig;
 }
 
 function toAppConfig(env: Environment): AppConfig {
@@ -83,24 +61,10 @@ function toAppConfig(env: Environment): AppConfig {
   };
 }
 
-function deepFreeze<T extends object>(value: T): Readonly<T> {
-  for (const nested of Object.values(value)) {
-    if (typeof nested === 'object' && nested !== null) {
-      deepFreeze(nested as object);
-    }
-  }
-  return Object.freeze(value);
-}
-
 /**
  * Reads and validates environment variables once, at startup (fail fast).
  * The rest of the code receives a typed, immutable config object instead of reading process.env.
  */
 export function loadConfig(environment: NodeJS.ProcessEnv = process.env): AppConfig {
-  const parsed = environmentSchema.safeParse(environment);
-
-  if (!parsed.success) {
-    throw new InvalidConfigurationError(z.prettifyError(parsed.error));
-  }
-  return deepFreeze(toAppConfig(parsed.data));
+  return deepFreeze(toAppConfig(parseEnvironment(environmentSchema, environment)));
 }

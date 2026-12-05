@@ -1,8 +1,12 @@
 import type { Logger } from 'pino';
 
-import { UpstreamServiceError, UpstreamUnavailableError } from '../../shared/errors/app-error.js';
-import { CircuitOpenError, type CircuitBreaker } from '../resilience/circuit-breaker.js';
-import { withRetry } from '../resilience/retry.js';
+import { UpstreamServiceError, UpstreamUnavailableError } from '@fakestore/service-kit/errors';
+import {
+  type CircuitBreaker,
+  CircuitOpenError,
+  withRetry,
+} from '@fakestore/service-kit/resilience';
+
 import {
   FakeStoreHttpError,
   FakeStoreInvalidResponseError,

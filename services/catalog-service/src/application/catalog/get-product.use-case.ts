@@ -1,6 +1,7 @@
+import { NotFoundError } from '@fakestore/service-kit/errors';
+
 import { ProductId } from '../../domain/product/product-id.js';
 import type { ProductRepository } from '../../domain/product/product-repository.js';
-import { NotFoundError } from '../../shared/errors/app-error.js';
 import { toProductDto, type ProductDto } from './product-dto.js';
 
 export interface GetProductInput {

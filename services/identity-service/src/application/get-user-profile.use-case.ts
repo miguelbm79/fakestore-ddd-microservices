@@ -1,6 +1,7 @@
+import { NotFoundError } from '@fakestore/service-kit/errors';
+
 import type { UserDirectory } from '../domain/user/user-directory.js';
 import { UserId } from '../domain/user/user.js';
-import { NotFoundError } from '../shared/errors/app-error.js';
 import { toUserView, type UserView } from './user-view.js';
 
 export interface GetUserProfileInput {

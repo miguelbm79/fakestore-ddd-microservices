@@ -6,6 +6,7 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "types": ["node"],
+    "customConditions": ["@fakestore/source"],
 
     "strict": true,
     "noUncheckedIndexedAccess": true,

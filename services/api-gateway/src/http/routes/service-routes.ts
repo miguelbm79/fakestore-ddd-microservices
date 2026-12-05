@@ -4,9 +4,14 @@ import type { Request, RequestHandler } from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import type { Logger } from 'pino';
 
+import {
+  buildProblem,
+  getRequestId,
+  REQUEST_ID_HEADER,
+  sendProblem,
+} from '@fakestore/service-kit/http';
+
 import type { ServiceUrls } from '../../config/env.js';
-import { REQUEST_ID_HEADER } from '../middlewares/request-logger.js';
-import { buildProblem, getRequestId, sendProblem } from '../problem-details.js';
 
 const BAD_GATEWAY = 502;
 const GATEWAY_TIMEOUT = 504;

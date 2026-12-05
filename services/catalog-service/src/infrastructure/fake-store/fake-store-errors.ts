@@ -1,4 +1,4 @@
-import { CircuitOpenError } from '../resilience/circuit-breaker.js';
+import { CircuitOpenError } from '@fakestore/service-kit/resilience';
 
 const TOO_MANY_REQUESTS = 429;
 const FIRST_SERVER_ERROR = 500;

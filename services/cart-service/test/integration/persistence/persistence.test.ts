@@ -5,12 +5,12 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { ConcurrentModificationError } from '../../../src/domain/cart/cart-repository.js';
 import { Cart } from '../../../src/domain/cart/cart.js';
 import { CustomerId, ProductId } from '../../../src/domain/cart/identifiers.js';
 import type { Database } from '../../../src/infrastructure/persistence/database.js';
 import { runMigrations } from '../../../src/infrastructure/persistence/migrator.js';
 import { PostgresCartRepository } from '../../../src/infrastructure/persistence/postgres-cart-repository.js';
-import { ConcurrentModificationError } from '../../../src/shared/errors/app-error.js';
 import { aProduct, LATER, NOW, quantity } from '../../fixtures/cart-fixtures.js';
 import { createSilentLogger } from '../../helpers/silent-logger.js';
 import { resetSchema, testDatabaseFactories } from '../../helpers/test-databases.js';

@@ -1,23 +1,11 @@
-import type { Logger } from 'pino';
+import { createLogger } from '@fakestore/service-kit/logging';
+import { registerProcessHandlers, startHttpServer } from '@fakestore/service-kit/server';
 
 import { createCartModule } from './composition-root.js';
 import { loadConfig } from './infrastructure/config/env.js';
-import { createLogger } from './infrastructure/logging/logger.js';
 import { runMigrations } from './infrastructure/persistence/migrator.js';
 import { PgDatabase } from './infrastructure/persistence/pg-database.js';
-import { registerGracefulShutdown } from './infrastructure/server/graceful-shutdown.js';
 import { createApp } from './interfaces/http/app.js';
-
-function registerProcessHandlers(logger: Logger): void {
-  process.on('unhandledRejection', (reason) => {
-    logger.fatal({ err: reason }, 'Unhandled promise rejection');
-    process.exit(1);
-  });
-  process.on('uncaughtException', (error) => {
-    logger.fatal({ err: error }, 'Uncaught exception');
-    process.exit(1);
-  });
-}
 
 /**
  * Composition root and startup sequence:
@@ -50,14 +38,12 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  const server = app.listen(config.port, (error) => {
-    if (error) {
-      logger.fatal({ err: error }, 'Failed to start HTTP server');
-      process.exit(1);
-    }
-    logger.info({ port: config.port, env: config.nodeEnv }, 'HTTP server listening');
+  startHttpServer(app, {
+    port: config.port,
+    logger,
+    logContext: { env: config.nodeEnv },
+    onShutdown: () => database.close(),
   });
-  registerGracefulShutdown(server, logger, { onShutdown: () => database.close() });
 }
 
 bootstrap().catch((error: unknown) => {

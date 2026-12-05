@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 
+import { customerIdFrom, parseOrThrow } from '@fakestore/service-kit/http';
+
 import type { GetUserProfileUseCase } from '../../../application/get-user-profile.use-case.js';
 import type { LoginUseCase } from '../../../application/login.use-case.js';
 import type { PublicJwk } from '../../../infrastructure/security/signing-key.js';
-import { customerIdFrom } from '../customer-identity.js';
-import { parseOrThrow } from '../validation.js';
 
 const MAX_CREDENTIAL_LENGTH = 100;
 const JWKS_CACHE_CONTROL = 'public, max-age=300';

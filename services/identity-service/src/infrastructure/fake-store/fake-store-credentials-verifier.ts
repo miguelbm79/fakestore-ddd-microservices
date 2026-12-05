@@ -1,6 +1,7 @@
+import { UpstreamServiceError } from '@fakestore/service-kit/errors';
+
 import type { CredentialsVerifier } from '../../application/ports.js';
 import type { Username } from '../../domain/user/user.js';
-import { UpstreamServiceError } from '../../shared/errors/app-error.js';
 import type { FakeStoreClient } from './fake-store-client.js';
 
 const OK = 200;

@@ -1,14 +1,18 @@
 import type { Logger } from 'pino';
 import { z } from 'zod';
 
+import { UpstreamServiceError, UpstreamUnavailableError } from '@fakestore/service-kit/errors';
+import { currentRequestId, REQUEST_ID_HEADER } from '@fakestore/service-kit/http';
+import {
+  type CircuitBreaker,
+  CircuitOpenError,
+  withRetry,
+} from '@fakestore/service-kit/resilience';
+
 import type { ProductCatalog } from '../../application/ports.js';
 import type { ProductSnapshot } from '../../domain/cart/cart-item.js';
 import { ProductId } from '../../domain/cart/identifiers.js';
 import { Money } from '../../domain/shared/money.js';
-import { UpstreamServiceError, UpstreamUnavailableError } from '../../shared/errors/app-error.js';
-import { currentRequestId, REQUEST_ID_HEADER } from '../../shared/request-context.js';
-import { CircuitOpenError, type CircuitBreaker } from '../resilience/circuit-breaker.js';
-import { withRetry } from '../resilience/retry.js';
 import {
   CatalogHttpError,
   CatalogInvalidResponseError,

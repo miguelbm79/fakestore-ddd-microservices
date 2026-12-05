@@ -1,5 +1,7 @@
 import type { Logger } from 'pino';
 
+import { CircuitBreaker } from '@fakestore/service-kit/resilience';
+
 import type { CartUseCases } from './application/cart/cart-use-cases.js';
 import { createCartUseCases } from './application/cart/create-cart-use-cases.js';
 import { systemClock } from './application/ports.js';
@@ -9,7 +11,6 @@ import type { AppConfig } from './infrastructure/config/env.js';
 import { LoggingEventPublisher } from './infrastructure/events/logging-event-publisher.js';
 import type { Database } from './infrastructure/persistence/database.js';
 import { PostgresCartRepository } from './infrastructure/persistence/postgres-cart-repository.js';
-import { CircuitBreaker } from './infrastructure/resilience/circuit-breaker.js';
 
 export interface CompositionOptions {
   readonly config: AppConfig;

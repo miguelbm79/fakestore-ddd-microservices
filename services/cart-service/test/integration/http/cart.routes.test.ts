@@ -2,11 +2,12 @@ import { http, HttpResponse } from 'msw';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { PROBLEM_CONTENT_TYPE } from '@fakestore/service-kit/http';
+
 import { createCartModule } from '../../../src/composition-root.js';
 import { loadConfig } from '../../../src/infrastructure/config/env.js';
 import { runMigrations } from '../../../src/infrastructure/persistence/migrator.js';
 import { createApp } from '../../../src/interfaces/http/app.js';
-import { PROBLEM_CONTENT_TYPE } from '../../../src/interfaces/http/problem-details.js';
 import {
   CATALOG_TEST_URL,
   catalogProduct,

@@ -1,8 +1,9 @@
+import { createLogger } from '@fakestore/service-kit/logging';
+import { registerProcessHandlers, startHttpServer } from '@fakestore/service-kit/server';
+
 import { loadConfig } from './config/env.js';
 import { createGatewayApp } from './http/app.js';
-import { createLogger } from './logging/logger.js';
 import { JwksTokenVerifier } from './security/token-verifier.js';
-import { registerGracefulShutdown } from './server/graceful-shutdown.js';
 
 /** Composition root: config -> logger -> token verifier (JWKS) -> HTTP server. */
 function bootstrap(): void {
@@ -12,30 +13,14 @@ function bootstrap(): void {
     level: config.logLevel,
     pretty: config.nodeEnv === 'development',
   });
-
-  process.on('unhandledRejection', (reason) => {
-    logger.fatal({ err: reason }, 'Unhandled promise rejection');
-    process.exit(1);
-  });
-  process.on('uncaughtException', (error) => {
-    logger.fatal({ err: error }, 'Uncaught exception');
-    process.exit(1);
-  });
+  registerProcessHandlers(logger);
 
   const tokenVerifier = JwksTokenVerifier.fromJwksUrl(config.jwt.jwksUrl, {
     issuer: config.jwt.issuer,
     audience: config.jwt.audience,
   });
   const app = createGatewayApp({ config, logger, tokenVerifier });
-
-  const server = app.listen(config.port, (error) => {
-    if (error) {
-      logger.fatal({ err: error }, 'Failed to start HTTP server');
-      process.exit(1);
-    }
-    logger.info({ port: config.port, services: config.services }, 'API gateway listening');
-  });
-  registerGracefulShutdown(server, logger);
+  startHttpServer(app, { port: config.port, logger, logContext: { services: config.services } });
 }
 
 bootstrap();

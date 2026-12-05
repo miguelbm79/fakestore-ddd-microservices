@@ -1,17 +1,17 @@
+import {
+  baseEnvironmentShape,
+  deepFreeze,
+  integer,
+  parseEnvironment,
+  type BaseConfig,
+} from '@fakestore/service-kit/config';
 import { z } from 'zod';
+
+export { InvalidConfigurationError } from '@fakestore/service-kit/config';
 
 export const SERVICE_NAME = 'api-gateway';
 
-const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
-const NODE_ENVIRONMENTS = ['development', 'test', 'production'] as const;
-const MAX_PORT = 65_535;
 const ONE_HOUR_MS = 3_600_000;
-
-export type LogLevel = (typeof LOG_LEVELS)[number];
-export type NodeEnvironment = (typeof NODE_ENVIRONMENTS)[number];
-
-const integer = (min: number, max: number, fallback: number): z.ZodDefault<z.ZodCoercedNumber> =>
-  z.coerce.number().int().min(min).max(max).default(fallback);
 
 /** "http://a.com, http://b.com" -> ["http://a.com", "http://b.com"], each validated as a URL. */
 const originList = z
@@ -26,9 +26,7 @@ const originList = z
   .pipe(z.array(z.url()));
 
 const environmentSchema = z.object({
-  NODE_ENV: z.enum(NODE_ENVIRONMENTS).default('development'),
-  PORT: integer(1, MAX_PORT, 3000),
-  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  ...baseEnvironmentShape(3000),
   CATALOG_SERVICE_URL: z.url().default('http://localhost:3001'),
   CART_SERVICE_URL: z.url().default('http://localhost:3002'),
   IDENTITY_SERVICE_URL: z.url().default('http://localhost:3003'),
@@ -54,11 +52,7 @@ export interface ServiceUrls {
   readonly identity: string;
 }
 
-export interface GatewayConfig {
-  readonly serviceName: string;
-  readonly nodeEnv: NodeEnvironment;
-  readonly port: number;
-  readonly logLevel: LogLevel;
+export interface GatewayConfig extends BaseConfig {
   readonly services: ServiceUrls;
   readonly jwt: { readonly jwksUrl: string; readonly issuer: string; readonly audience: string };
   readonly corsAllowedOrigins: readonly string[];
@@ -71,13 +65,6 @@ export interface GatewayConfig {
   readonly proxyTimeoutMs: number;
   readonly healthCheckTimeoutMs: number;
   readonly trustProxyHops: number;
-}
-
-export class InvalidConfigurationError extends Error {
-  constructor(details: string) {
-    super(`Invalid environment configuration:\n${details}`);
-    this.name = 'InvalidConfigurationError';
-  }
 }
 
 function toGatewayConfig(env: Environment): GatewayConfig {
@@ -105,20 +92,7 @@ function toGatewayConfig(env: Environment): GatewayConfig {
   };
 }
 
-function deepFreeze<T extends object>(value: T): Readonly<T> {
-  for (const nested of Object.values(value)) {
-    if (typeof nested === 'object' && nested !== null) {
-      deepFreeze(nested as object);
-    }
-  }
-  return Object.freeze(value);
-}
-
 /** Reads and validates environment variables once, at startup (fail fast). */
 export function loadConfig(environment: NodeJS.ProcessEnv = process.env): GatewayConfig {
-  const parsed = environmentSchema.safeParse(environment);
-  if (!parsed.success) {
-    throw new InvalidConfigurationError(z.prettifyError(parsed.error));
-  }
-  return deepFreeze(toGatewayConfig(parsed.data));
+  return deepFreeze(toGatewayConfig(parseEnvironment(environmentSchema, environment)));
 }

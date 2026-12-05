@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { NotFoundError } from '@fakestore/service-kit/errors';
+
 import { GetProductUseCase } from '../../../src/application/catalog/get-product.use-case.js';
 import { ListCategoriesUseCase } from '../../../src/application/catalog/list-categories.use-case.js';
 import { ListProductsByCategoryUseCase } from '../../../src/application/catalog/list-products-by-category.use-case.js';
 import { ListProductsUseCase } from '../../../src/application/catalog/list-products.use-case.js';
 import { CategoryName } from '../../../src/domain/category/category-name.js';
 import { Money } from '../../../src/domain/product/money.js';
-import { NotFoundError } from '../../../src/shared/errors/app-error.js';
 import { aProduct } from '../../fixtures/products.js';
 import {
   InMemoryCategoryRepository,

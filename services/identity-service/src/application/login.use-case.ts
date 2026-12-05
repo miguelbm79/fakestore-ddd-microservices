@@ -1,7 +1,8 @@
+import { UnauthorizedError, UpstreamServiceError } from '@fakestore/service-kit/errors';
+
 import type { UserDirectory } from '../domain/user/user-directory.js';
 import { Username } from '../domain/user/user.js';
 import { DomainError } from '../domain/shared/domain-error.js';
-import { UnauthorizedError, UpstreamServiceError } from '../shared/errors/app-error.js';
 import type { CredentialsVerifier, TokenIssuer } from './ports.js';
 import { toUserView, type UserView } from './user-view.js';
 

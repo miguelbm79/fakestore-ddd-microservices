@@ -1,8 +1,11 @@
 import type { Logger } from 'pino';
 
-import { UpstreamServiceError, UpstreamUnavailableError } from '../../shared/errors/app-error.js';
-import { CircuitOpenError, type CircuitBreaker } from '../resilience/circuit-breaker.js';
-import { withRetry } from '../resilience/retry.js';
+import { UpstreamServiceError, UpstreamUnavailableError } from '@fakestore/service-kit/errors';
+import {
+  type CircuitBreaker,
+  CircuitOpenError,
+  withRetry,
+} from '@fakestore/service-kit/resilience';
 
 const TOO_MANY_REQUESTS = 429;
 const FIRST_SERVER_ERROR = 500;

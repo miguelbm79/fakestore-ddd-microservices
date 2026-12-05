@@ -1,6 +1,10 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // Resolve @fakestore/* workspace packages to their TypeScript source: no build step in tests.
+  ssr: {
+    resolve: { conditions: ['@fakestore/source', 'module', 'node', 'development|production'] },
+  },
   test: {
     environment: 'node',
     include: ['test/**/*.test.ts'],
@@ -8,7 +12,8 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       exclude: ['src/main.ts'],
-      reporter: ['text', 'lcov'],
+      // Paths relative to the repository root, so SonarQube Cloud can match them to sources.
+      reporter: ['text', ['lcov', { projectRoot: '../..' }]],
       thresholds: {
         lines: 80,
         functions: 80,

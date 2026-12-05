@@ -1,8 +1,9 @@
+import { NotFoundError } from '@fakestore/service-kit/errors';
+
 import type { ProductSnapshot } from '../../domain/cart/cart-item.js';
 import { Cart } from '../../domain/cart/cart.js';
 import { CustomerId, ProductId } from '../../domain/cart/identifiers.js';
 import { Quantity } from '../../domain/cart/quantity.js';
-import { NotFoundError } from '../../shared/errors/app-error.js';
 import type { ProductCatalog } from '../ports.js';
 import { saveAndPublish, type CartDependencies } from './cart-dependencies.js';
 import type { CartView } from './cart-view.js';

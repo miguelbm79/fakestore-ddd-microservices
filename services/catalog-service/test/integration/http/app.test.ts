@@ -1,8 +1,9 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
+import { PROBLEM_CONTENT_TYPE } from '@fakestore/service-kit/http';
+
 import { createApp } from '../../../src/interfaces/http/app.js';
-import { PROBLEM_CONTENT_TYPE } from '../../../src/interfaces/http/problem-details.js';
 import { createInMemoryCatalog } from '../../helpers/in-memory-catalog.js';
 import { createSilentLogger } from '../../helpers/silent-logger.js';
 

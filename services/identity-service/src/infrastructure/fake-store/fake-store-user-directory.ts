@@ -1,8 +1,9 @@
 import type { Logger } from 'pino';
 
+import { UpstreamServiceError } from '@fakestore/service-kit/errors';
+
 import type { UserDirectory } from '../../domain/user/user-directory.js';
 import type { User, UserId, Username } from '../../domain/user/user.js';
-import { UpstreamServiceError } from '../../shared/errors/app-error.js';
 import type { FakeStoreClient } from './fake-store-client.js';
 import { translateUser } from './fake-store-user-translator.js';
 

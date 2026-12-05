@@ -10,6 +10,7 @@
     "node": ">=22.15.0"
   },
   "workspaces": [
+    "packages/*",
     "services/*",
     "apps/*"
   ],

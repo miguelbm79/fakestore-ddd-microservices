@@ -1,9 +1,10 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { PROBLEM_CONTENT_TYPE } from '@fakestore/service-kit/http';
+
 import { loadConfig } from '../../src/config/env.js';
 import { createGatewayApp } from '../../src/http/app.js';
-import { PROBLEM_CONTENT_TYPE } from '../../src/http/problem-details.js';
 import { DEAD_SERVICE_URL, startFakeService, type FakeService } from '../helpers/fake-service.js';
 import { createSilentLogger } from '../helpers/silent-logger.js';
 import { createTestKeys, signToken, verifierFor, type TestKeys } from '../helpers/tokens.js';

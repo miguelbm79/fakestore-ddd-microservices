@@ -1,7 +1,9 @@
-import type { CartRepository } from '../../domain/cart/cart-repository.js';
+import {
+  ConcurrentModificationError,
+  type CartRepository,
+} from '../../domain/cart/cart-repository.js';
 import type { Cart } from '../../domain/cart/cart.js';
 import type { CustomerId } from '../../domain/cart/identifiers.js';
-import { ConcurrentModificationError } from '../../shared/errors/app-error.js';
 import { toCart, toItemParams, type CartItemRow, type CartRow } from './cart-row-mapper.js';
 import { isUniqueViolation, type Database, type Queryable } from './database.js';
 

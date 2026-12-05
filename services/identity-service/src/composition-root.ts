@@ -1,12 +1,13 @@
 import type { Logger } from 'pino';
 
+import { CircuitBreaker } from '@fakestore/service-kit/resilience';
+
 import { GetUserProfileUseCase } from './application/get-user-profile.use-case.js';
 import { LoginUseCase } from './application/login.use-case.js';
 import type { AppConfig } from './infrastructure/config/env.js';
 import { FakeStoreClient } from './infrastructure/fake-store/fake-store-client.js';
 import { FakeStoreCredentialsVerifier } from './infrastructure/fake-store/fake-store-credentials-verifier.js';
 import { FakeStoreUserDirectory } from './infrastructure/fake-store/fake-store-user-directory.js';
-import { CircuitBreaker } from './infrastructure/resilience/circuit-breaker.js';
 import { JwtTokenIssuer } from './infrastructure/security/jwt-token-issuer.js';
 import type { SigningKey } from './infrastructure/security/signing-key.js';
 import type { IdentityRouterDependencies } from './interfaces/http/routes/identity.routes.js';

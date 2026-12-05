@@ -1,4 +1,4 @@
-import { AppError, type ErrorCode } from '../../shared/errors/app-error.js';
+import { AppError, type ErrorCode } from '@fakestore/service-kit/errors';
 
 /**
  * Raised when a business rule or an invariant of the domain model is violated.
