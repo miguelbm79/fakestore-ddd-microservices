@@ -14,7 +14,8 @@ A demo e-commerce platform built with **Node.js**, **TypeScript** and **Express*
 
 ```mermaid
 flowchart TB
-    web["Web app<br/>Vue 3"] --> gateway["API gateway<br/>routing · JWT · rate limiting"]
+    browser(["Browser"]) --> web["web<br/>Vue 3 app on nginx"]
+    web -- "/api (same origin)" --> gateway["API gateway<br/>routing · JWT · rate limiting"]
     gateway --> identity["identity-service<br/>users · login"]
     gateway --> catalog["catalog-service<br/>products · categories"]
     gateway --> cart["cart-service<br/>Cart aggregate"]
@@ -26,13 +27,13 @@ flowchart TB
 
 ### Bounded contexts
 
-| Service            | Responsibility                                                        | Data source                                     |
-| ------------------ | --------------------------------------------------------------------- | ----------------------------------------------- |
-| `catalog-service`  | Browse products and categories                                        | Fake Store API through an anti-corruption layer |
-| `cart-service`     | Create carts, add and remove items, checkout. Enforces the cart rules | Own PostgreSQL database                         |
-| `identity-service` | Login and user profile, issues JWTs                                   | Fake Store API                                  |
-| `api-gateway`      | Single entry point: routing, authentication, rate limiting, CORS      | —                                               |
-| `web`              | Vue 3 storefront                                                      | API gateway                                     |
+| Service            | Responsibility                                                          | Data source                                     |
+| ------------------ | ----------------------------------------------------------------------- | ----------------------------------------------- |
+| `catalog-service`  | Browse products and categories                                          | Fake Store API through an anti-corruption layer |
+| `cart-service`     | Create carts, add and remove items, checkout. Enforces the cart rules   | Own PostgreSQL database                         |
+| `identity-service` | Login and user profile, issues JWTs                                     | Fake Store API                                  |
+| `api-gateway`      | Single entry point: routing, authentication, rate limiting, CORS        | —                                               |
+| `web`              | Vue 3 storefront, served by nginx, which forwards `/api` to the gateway | API gateway                                     |
 
 Why carts have their own database: Fake Store does not persist write operations, so the cart service owns its data. See [ADR 0004](docs/adr/0004-fake-store-as-external-read-only-system.md).
 
@@ -67,7 +68,9 @@ Technical building blocks every service needs live in one workspace package, [`p
 - **API contract:** OpenAPI 3.1 (contract first), Swagger UI, Redocly CLI lint, contract drift tests
 - **Containers:** multi-stage, multi-architecture Docker images (non-root, read-only), Docker Compose, Docker secrets
 - **CI/CD:** GitHub Actions, SonarQube Cloud (coverage and quality gate), GitHub Container Registry, Dependabot
-- **Planned:** Vue 3 web app, AWS deployment
+- **Web:** Vue 3 (`<script setup>`), Vue Router, Pinia, vue-i18n (English and Spanish), Tailwind CSS 4, Vite, typed API client generated from OpenAPI (`openapi-typescript` + `openapi-fetch`), nginx
+- **Web testing:** Vitest, Vue Test Utils, Mock Service Worker, Playwright, axe-core (WCAG 2.2 AA)
+- **Planned:** AWS deployment
 
 ## Getting started
 
@@ -86,7 +89,9 @@ npm run stack:up           # build the images and start everything; waits until 
 npm run test:smoke         # end-to-end checks through the gateway
 ```
 
-Open the API documentation at <http://localhost:3000/docs> and try every endpoint from the browser. Stop with `npm run stack:down`.
+Open the store at <http://localhost:8080> and sign in with the demo account `mor_2314` / `83r5^_` (the login page can fill it in). The API documentation is at <http://localhost:8080/docs>. Stop with `npm run stack:down`.
+
+Browser tests expect the stub's sample data, so run them against the offline stack: `npm run stack:up:stub`, `npx playwright install chromium` once, then `npm run test:e2e`.
 
 **Offline mode.** Fake Store blocks requests from data centers (for example CI runners), and it may be down. `npm run stack:up:stub` runs the same system against a local [Fake Store stub](tools/fake-store-stub/server.mjs) with sample data in Fake Store's format. See [ADR 0019](docs/adr/0019-fake-store-stub-for-hermetic-tests.md).
 
@@ -107,7 +112,8 @@ npm run db:up          # PostgreSQL in Docker on port 5433
 npm run dev:catalog    # http://localhost:3001
 npm run dev:cart       # http://localhost:3002 (creates its tables on startup)
 npm run dev:identity   # http://localhost:3003
-npm run dev:gateway    # http://localhost:3000  <- the only URL clients use
+npm run dev:gateway    # http://localhost:3000  <- the only URL API clients use
+npm run dev:web        # http://localhost:5173  <- the web app; Vite forwards /api to the gateway
 ```
 
 Try it through the gateway (the demo users are [Fake Store's public test users](https://fakestoreapi.com/users), e.g. `mor_2314` / `83r5^_`):
@@ -128,23 +134,26 @@ curl http://localhost:3000/health/services
 
 ### Useful scripts
 
-| Command                    | What it does                                      |
-| -------------------------- | ------------------------------------------------- |
-| `npm run check`            | Format check, lint, typecheck and tests           |
-| `npm test`                 | Run all test suites                               |
-| `npm run test:coverage`    | Tests with coverage (80% minimum per service)     |
-| `npm run lint:fix`         | Fix lint issues                                   |
-| `npm run format`           | Format the codebase                               |
-| `npm run build`            | Compile every workspace                           |
-| `npm run db:up`            | Start PostgreSQL in Docker and wait until healthy |
-| `npm run db:down`          | Stop the containers (data is kept)                |
-| `npm run openapi:lint`     | Lint the OpenAPI contract                         |
-| `npm run secrets:generate` | Create the JWT signing key used by Docker Compose |
-| `npm run stack:up`         | Build and start the whole system in Docker        |
-| `npm run stack:up:stub`    | Same, against the local Fake Store stub (offline) |
-| `npm run stack:logs`       | Follow the logs of every container                |
-| `npm run stack:down`       | Stop the whole system (data is kept)              |
-| `npm run test:smoke`       | End-to-end smoke test against a running system    |
+| Command                    | What it does                                       |
+| -------------------------- | -------------------------------------------------- |
+| `npm run check`            | Format check, lint, typecheck and tests            |
+| `npm test`                 | Run all test suites                                |
+| `npm run test:coverage`    | Tests with coverage (80% minimum per service)      |
+| `npm run lint:fix`         | Fix lint issues                                    |
+| `npm run format`           | Format the codebase                                |
+| `npm run build`            | Compile every workspace                            |
+| `npm run db:up`            | Start PostgreSQL in Docker and wait until healthy  |
+| `npm run db:down`          | Stop the containers (data is kept)                 |
+| `npm run openapi:lint`     | Lint the OpenAPI contract                          |
+| `npm run secrets:generate` | Create the JWT signing key used by Docker Compose  |
+| `npm run stack:up`         | Build and start the whole system in Docker         |
+| `npm run stack:up:stub`    | Same, against the local Fake Store stub (offline)  |
+| `npm run stack:logs`       | Follow the logs of every container                 |
+| `npm run stack:down`       | Stop the whole system (data is kept)               |
+| `npm run test:smoke`       | End-to-end smoke test against a running system     |
+| `npm run test:e2e`         | Browser tests (Playwright + axe) against the stack |
+| `npm run dev:web`          | Web app with hot reload on port 5173               |
+| `npm run api:types`        | Regenerate the web app's API types from OpenAPI    |
 
 ## Public API (through the gateway)
 
@@ -213,17 +222,17 @@ sequenceDiagram
 
 ### Gateway configuration
 
-| Variable                                                            | Default                                        | Description                              |
-| ------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------- |
-| `PORT`                                                              | `3000`                                         | HTTP port                                |
-| `CATALOG_SERVICE_URL` / `CART_SERVICE_URL` / `IDENTITY_SERVICE_URL` | `http://localhost:3001` / `3002` / `3003`      | Downstream services                      |
-| `JWT_JWKS_URL`                                                      | `http://localhost:3003/.well-known/jwks.json`  | Public keys to verify tokens             |
-| `JWT_ISSUER` / `JWT_AUDIENCE`                                       | `fakestore-identity` / `fakestore-api`         | Expected token issuer and audience       |
-| `CORS_ALLOWED_ORIGINS`                                              | `http://localhost:5173`                        | Comma-separated browser origins          |
-| `RATE_LIMIT_MAX_REQUESTS`                                           | `300` per `RATE_LIMIT_WINDOW_MS` (60 s)        | Global limit per client IP               |
-| `LOGIN_RATE_LIMIT_MAX_FAILURES`                                     | `10` per `LOGIN_RATE_LIMIT_WINDOW_MS` (15 min) | Failed logins per client IP              |
-| `PROXY_TIMEOUT_MS`                                                  | `10000`                                        | Maximum wait for a service               |
-| `TRUST_PROXY_HOPS`                                                  | `0`                                            | Reverse proxies in front (e.g. 1 on AWS) |
+| Variable                                                            | Default                                        | Description                             |
+| ------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------- |
+| `PORT`                                                              | `3000`                                         | HTTP port                               |
+| `CATALOG_SERVICE_URL` / `CART_SERVICE_URL` / `IDENTITY_SERVICE_URL` | `http://localhost:3001` / `3002` / `3003`      | Downstream services                     |
+| `JWT_JWKS_URL`                                                      | `http://localhost:3003/.well-known/jwks.json`  | Public keys to verify tokens            |
+| `JWT_ISSUER` / `JWT_AUDIENCE`                                       | `fakestore-identity` / `fakestore-api`         | Expected token issuer and audience      |
+| `CORS_ALLOWED_ORIGINS`                                              | `http://localhost:5173`                        | Comma-separated browser origins         |
+| `RATE_LIMIT_MAX_REQUESTS`                                           | `300` per `RATE_LIMIT_WINDOW_MS` (60 s)        | Global limit per client IP              |
+| `LOGIN_RATE_LIMIT_MAX_FAILURES`                                     | `10` per `LOGIN_RATE_LIMIT_WINDOW_MS` (15 min) | Failed logins per client IP             |
+| `PROXY_TIMEOUT_MS`                                                  | `10000`                                        | Maximum wait for a service              |
+| `TRUST_PROXY_HOPS`                                                  | `0`                                            | Reverse proxies in front (1 in Compose) |
 
 ### Identity configuration
 
@@ -414,11 +423,39 @@ npm run db:up
 TEST_DATABASE_URL=postgres://cart:cart@localhost:5433/cart npm test -w @fakestore/cart-service
 ```
 
+## Web app
+
+The storefront in [`apps/web`](apps/web): browse and filter the catalog, sign in, change the cart, check out and see past orders. English and Spanish, light and dark themes. See [ADR 0020](docs/adr/0020-web-app-architecture.md).
+
+```text
+apps/web/
+├── src/
+│   ├── api/          # Typed client generated from the OpenAPI contract, Problem Details errors
+│   ├── components/   # Generic UI: price tag, quantity stepper, status panel, header, toasts
+│   ├── composables/  # Formatting (Intl), theme, page title, loading state
+│   ├── features/     # One folder per screen group: catalog, auth, cart, orders, shell
+│   ├── i18n/         # English and Spanish messages, compiled at build time
+│   ├── router/       # Lazy-loaded routes, sign-in guard, safe redirects
+│   └── stores/       # Pinia: session, cart, notifications
+├── test/             # Unit and component tests (Vitest, Vue Test Utils, Mock Service Worker)
+├── e2e/              # Browser tests (Playwright + axe) against the whole system
+└── nginx/            # Production web server: same origin, caching, security headers
+```
+
+- **Typed end to end.** `npm run api:types` turns the gateway's `openapi.yaml` into TypeScript types; a path, parameter or body that does not match the contract does not compile.
+- **The URL is the catalog's state.** Category, sort and maximum price live in the query string, so a reload or a shared link shows the same list.
+- **The server owns the cart.** The app renders what the cart service answers and never recalculates totals; a `409` (the cart changed in another tab) reloads it.
+- **Accessible.** Semantic landmarks and headings, visible focus, skip link, live regions, reduced motion. axe-core finds no WCAG 2.2 A/AA violations on any screen, in both themes and on a phone-sized screen.
+- **Secure by default.** Strict Content-Security-Policy (no inline scripts, no `eval`): the theme script is a file and translations are precompiled. The access token lives in `sessionStorage` for at most 15 minutes ([ADR 0021](docs/adr/0021-access-token-storage-in-the-browser.md)).
+- **Tested.** 74 unit and component tests (97 % line coverage) and 20 Playwright tests that fail on any uncaught error or CSP violation.
+
 ## Containers and CI/CD
 
 **Images.** One multi-stage [`Dockerfile`](Dockerfile) builds every service (`--build-arg SERVICE=...`). The final image holds only compiled JavaScript and production dependencies, runs as the unprivileged `node` user, has a health check and no npm. Images are built for `linux/amd64` and `linux/arm64` (AWS Graviton). See [ADR 0016](docs/adr/0016-container-images-and-compose.md).
 
-**Compose.** [`docker-compose.yml`](docker-compose.yml) starts PostgreSQL and the four services in dependency order. Only the gateway publishes a port. Every Node.js container has a read-only file system, no Linux capabilities, a memory limit and rotated logs. The JWT key is a Docker secret, never an environment variable.
+The web app has its own [`Dockerfile`](apps/web/Dockerfile): Node builds the static files, and the runtime image is unprivileged nginx with only the build output. nginx serves the app and forwards `/api` to the gateway, so the browser sees one origin: no CORS. See [ADR 0022](docs/adr/0022-same-origin-delivery-with-nginx.md).
+
+**Compose.** [`docker-compose.yml`](docker-compose.yml) starts PostgreSQL, the four services and the web app in dependency order. The web app (port 8080) is the public entry point; the gateway is published on `127.0.0.1` only, for local tools. Every container we build has a read-only file system, no Linux capabilities, a memory limit and rotated logs. The JWT key is a Docker secret, never an environment variable.
 
 **Pipeline.** Every push and pull request runs [`ci.yml`](.github/workflows/ci.yml). See [ADR 0018](docs/adr/0018-ci-pipeline.md).
 
@@ -431,8 +468,8 @@ flowchart LR
         q2 --> q3["tests + coverage<br/>(PGlite and real PostgreSQL)"]
         q3 --> q4["SonarQube Cloud"]
     end
-    quality --> e2e["e2e<br/>Docker Compose + Fake Store stub<br/>+ smoke test"]
-    quality --> images["images × 4<br/>amd64 + arm64, SBOM"]
+    quality --> e2e["e2e<br/>Docker Compose + Fake Store stub<br/>smoke test + Playwright + axe"]
+    quality --> images["images × 5<br/>amd64 + arm64, SBOM"]
     images -- "main only" --> ghcr[("GitHub Container Registry")]
 ```
 
@@ -443,7 +480,7 @@ flowchart LR
 - [x] **Phase 3 — Cart service:** Cart aggregate and invariants, domain events, PostgreSQL persistence
 - [x] **Phase 4 — Identity and API gateway:** login, JWT, routing, rate limiting
 - [x] **Phase 5 — Containers and CI/CD:** shared chassis, Docker, Docker Compose, GitHub Actions, SonarQube Cloud, OpenAPI
-- [ ] **Phase 6 — Web app:** Vue 3 storefront
+- [x] **Phase 6 — Web app:** Vue 3 storefront, English and Spanish, dark mode, accessibility checks, Playwright, nginx
 - [ ] **Phase 7 — Cloud:** deployment to AWS
 
 ## Architecture decision records
@@ -469,6 +506,9 @@ flowchart LR
 | [0017](docs/adr/0017-openapi-contract-first.md)                         | Contract-first OpenAPI for the public API                        |
 | [0018](docs/adr/0018-ci-pipeline.md)                                    | Continuous integration pipeline                                  |
 | [0019](docs/adr/0019-fake-store-stub-for-hermetic-tests.md)             | Fake Store stub for tests in data centers                        |
+| [0020](docs/adr/0020-web-app-architecture.md)                           | Web app architecture                                             |
+| [0021](docs/adr/0021-access-token-storage-in-the-browser.md)            | Access token storage in the browser                              |
+| [0022](docs/adr/0022-same-origin-delivery-with-nginx.md)                | Same-origin delivery of the web app with nginx                   |
 
 ## License
 
