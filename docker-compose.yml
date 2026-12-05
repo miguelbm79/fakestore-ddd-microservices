@@ -1,22 +1,51 @@
-# Local development infrastructure.
-# Phase 3: PostgreSQL for cart-service. The services themselves are containerized in Phase 5.
+# The whole system in containers: PostgreSQL + 4 Node.js services. Only the gateway is public.
 #
-#   docker compose up -d postgres     # start
-#   docker compose down               # stop (data is kept in the named volume)
-#   docker compose down -v            # stop and delete the data
+#   npm run secrets:generate          # once: creates secrets/jwt-private-key.pem
+#   npm run stack:up                  # build images and start everything (waits until healthy)
+#   npm run stack:down                # stop (data is kept in the named volume)
+#
+# For local development with hot reload, start only the database instead:
+#   npm run db:up
+#
+# Optional overrides (shell variables or a .env file next to this one):
+#   GATEWAY_PORT, CORS_ALLOWED_ORIGINS, FAKE_STORE_BASE_URL, IMAGE_REGISTRY, IMAGE_TAG
 name: fakestore
+
+# Settings shared by every Node.js service (YAML anchor, merged with <<).
+x-node-service: &node-service
+  init: true # tiny init process as PID 1: forwards signals and reaps zombies
+  restart: unless-stopped
+  read_only: true # the container cannot modify its own files
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL # no Linux capabilities are needed to listen on ports above 1024
+  security_opt:
+    - no-new-privileges:true
+  mem_limit: 256m
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '3'
+
+x-node-environment: &node-environment
+  NODE_ENV: production
+  LOG_LEVEL: info
 
 services:
   postgres:
     image: postgres:18-alpine
     container_name: fakestore-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_DB: cart
       POSTGRES_USER: cart
       # Development-only credentials; real environments inject secrets instead.
       POSTGRES_PASSWORD: cart
     ports:
-      # Host port 5433 avoids clashing with a PostgreSQL already installed on 5432.
+      # Published for local development (npm run dev:*). Host port 5433 avoids clashing
+      # with a PostgreSQL already installed on 5432.
       - '5433:5432'
     volumes:
       # PostgreSQL 18+ images expect the volume at /var/lib/postgresql (not .../data).
@@ -26,6 +55,80 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    mem_limit: 512m
+
+  catalog-service:
+    <<: *node-service
+    image: ${IMAGE_REGISTRY:-fakestore}/catalog-service:${IMAGE_TAG:-local}
+    build:
+      context: .
+      args:
+        SERVICE: catalog-service
+        PORT: 3001
+    environment:
+      <<: *node-environment
+      FAKE_STORE_BASE_URL: ${FAKE_STORE_BASE_URL:-https://fakestoreapi.com}
+
+  identity-service:
+    <<: *node-service
+    image: ${IMAGE_REGISTRY:-fakestore}/identity-service:${IMAGE_TAG:-local}
+    build:
+      context: .
+      args:
+        SERVICE: identity-service
+        PORT: 3003
+    environment:
+      <<: *node-environment
+      FAKE_STORE_BASE_URL: ${FAKE_STORE_BASE_URL:-https://fakestoreapi.com}
+      # Docker secret mounted as a file: the key never appears in env vars or `docker inspect`.
+      JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
+    secrets:
+      - jwt_private_key
+
+  cart-service:
+    <<: *node-service
+    image: ${IMAGE_REGISTRY:-fakestore}/cart-service:${IMAGE_TAG:-local}
+    build:
+      context: .
+      args:
+        SERVICE: cart-service
+        PORT: 3002
+    environment:
+      <<: *node-environment
+      DATABASE_URL: postgresql://cart:cart@postgres:5432/cart
+      CATALOG_SERVICE_URL: http://catalog-service:3001
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api-gateway:
+    <<: *node-service
+    image: ${IMAGE_REGISTRY:-fakestore}/api-gateway:${IMAGE_TAG:-local}
+    build:
+      context: .
+      args:
+        SERVICE: api-gateway
+        PORT: 3000
+    environment:
+      <<: *node-environment
+      CATALOG_SERVICE_URL: http://catalog-service:3001
+      CART_SERVICE_URL: http://cart-service:3002
+      IDENTITY_SERVICE_URL: http://identity-service:3003
+      JWT_JWKS_URL: http://identity-service:3003/.well-known/jwks.json
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+    ports:
+      - '${GATEWAY_PORT:-3000}:3000'
+    depends_on:
+      catalog-service:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+      cart-service:
+        condition: service_healthy
+
+secrets:
+  jwt_private_key:
+    file: ./secrets/jwt-private-key.pem
 
 volumes:
   postgres-data:

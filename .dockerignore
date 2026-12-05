@@ -1,0 +1,20 @@
+# Only what the Dockerfile copies is needed. A small context builds faster and never leaks
+# secrets or local artifacts into an image.
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+.husky
+.vscode
+.idea
+docs
+secrets
+**/*.md
+**/test
+**/vitest.config.ts
+**/*.log
