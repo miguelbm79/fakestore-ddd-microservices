@@ -1,6 +1,7 @@
 import type { Logger } from 'pino';
 
 import { UpstreamServiceError, UpstreamUnavailableError } from '@fakestore/service-kit/errors';
+import { stripTrailingSlashes } from '@fakestore/service-kit/http';
 import {
   type CircuitBreaker,
   CircuitOpenError,
@@ -70,7 +71,7 @@ export class FakeStoreClient {
   private readonly baseUrl: string;
 
   constructor(private readonly options: FakeStoreClientOptions) {
-    this.baseUrl = options.baseUrl.replace(/\/+$/, '');
+    this.baseUrl = stripTrailingSlashes(options.baseUrl);
   }
 
   public async request(

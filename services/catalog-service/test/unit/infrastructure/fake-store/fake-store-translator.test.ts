@@ -18,7 +18,7 @@ describe('translateProduct', () => {
     expect(product.price.currency).toBe('USD');
     expect(product.category.value).toBe("men's clothing");
     expect(product.imageUrl).toBe(backpackPayload.image);
-    expect(product.rating.rate).toBe(3.9);
+    expect(product.rating.rate).toBeCloseTo(3.9, 10);
   });
 
   it('ignores unknown fields (tolerant reader)', () => {
@@ -26,7 +26,8 @@ describe('translateProduct', () => {
   });
 
   it('uses an empty rating when Fake Store omits it', () => {
-    const { rating: _rating, ...withoutRating } = backpackPayload;
+    const withoutRating: Record<string, unknown> = { ...backpackPayload };
+    delete withoutRating.rating;
     const translation = translateProduct(withoutRating);
 
     expect(translation.ok && translation.value.rating.count).toBe(0);

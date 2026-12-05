@@ -25,6 +25,7 @@ export interface FakeService {
 export async function startFakeService(name: string): Promise<FakeService> {
   const received: ReceivedRequest[] = [];
   const app = express();
+  app.disable('x-powered-by');
   app.use(express.json());
 
   app.get('/health/ready', (_req, res) => {

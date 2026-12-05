@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DomainError } from '../../../src/domain/shared/domain-error.js';
-import { User, UserId, Username } from '../../../src/domain/user/user.js';
+import { isValidEmail, User, UserId, Username } from '../../../src/domain/user/user.js';
 
 function aUser(
   overrides: Partial<{ email: string; firstName: string; lastName: string }> = {},
@@ -62,5 +62,30 @@ describe('User', () => {
     expect(aUser().equals(aUser({ firstName: 'johnny' }))).toBe(true);
     expect(aUser().username.value).toBe('johnd');
     expect(aUser().id.value).toBe(1);
+  });
+});
+
+describe('isValidEmail', () => {
+  it.each(['john@gmail.com', 'john.doe@mail.example.co', 'a@b.c.'])('accepts %j', (email) => {
+    expect(isValidEmail(email)).toBe(true);
+  });
+
+  it.each([
+    'not-an-email',
+    '@gmail.com',
+    'john@',
+    'john@gmail',
+    'john@.com',
+    'john@gmail.',
+    'jo hn@gmail.com',
+    'a@b@c.com',
+  ])('rejects %j', (email) => {
+    expect(isValidEmail(email)).toBe(false);
+  });
+
+  it('answers quickly for hostile input that makes backtracking regexes explode', () => {
+    const hostile = `a@${'a'.repeat(100_000)}@`;
+
+    expect(isValidEmail(hostile)).toBe(false);
   });
 });

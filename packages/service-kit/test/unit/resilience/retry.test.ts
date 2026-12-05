@@ -92,7 +92,7 @@ describe('withRetry', () => {
       .fn<() => Promise<string>>()
       .mockRejectedValueOnce(new TransientError())
       .mockResolvedValueOnce('ok');
-    const { sleep: _sleep, ...withoutSleep } = options({ baseDelayMs: 1 });
+    const withoutSleep = { ...options({ baseDelayMs: 1 }), sleep: undefined };
 
     await expect(withRetry(operation, withoutSleep)).resolves.toBe('ok');
   });

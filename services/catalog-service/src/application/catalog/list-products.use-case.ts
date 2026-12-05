@@ -2,8 +2,8 @@ import type { ProductRepository, SortOrder } from '../../domain/product/product-
 import { toProductDto, type ProductDto } from './product-dto.js';
 
 export interface ListProductsInput {
-  readonly limit?: number | undefined;
-  readonly sort?: SortOrder | undefined;
+  readonly limit?: number;
+  readonly sort?: SortOrder;
 }
 
 export class ListProductsUseCase {

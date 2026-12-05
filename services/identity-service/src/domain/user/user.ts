@@ -1,7 +1,6 @@
 import { DomainError } from '../shared/domain-error.js';
 
 const USERNAME_PATTERN = /^[\w.-]{3,50}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_NAME_LENGTH = 50;
 
 /** Value object: the identity of a user (numeric id from the user directory). */
@@ -49,6 +48,20 @@ export interface UserProps {
   readonly lastName: string;
 }
 
+/**
+ * Basic e-mail shape: "local@domain.tld", no spaces, exactly one "@" and a dot inside the
+ * domain. Checked with string operations instead of a regex such as
+ * /^[^\s@]+@[^\s@]+\.[^\s@]+$/, which backtracks on long inputs (ReDoS, Sonar S5852).
+ */
+export function isValidEmail(value: string): boolean {
+  const at = value.indexOf('@');
+  if (at <= 0 || at !== value.lastIndexOf('@') || /\s/.test(value)) {
+    return false;
+  }
+  const domain = value.slice(at + 1);
+  return domain.slice(1, -1).includes('.');
+}
+
 function capitalize(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
@@ -72,7 +85,7 @@ export class User {
 
   public static create(props: UserProps): User {
     const email = props.email.trim().toLowerCase();
-    if (!EMAIL_PATTERN.test(email)) {
+    if (!isValidEmail(email)) {
       throw new DomainError(`"${props.email}" is not a valid email address.`);
     }
     return new User({

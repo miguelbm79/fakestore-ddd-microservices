@@ -27,7 +27,7 @@ describe('Money', () => {
     const price = Money.fromDecimal(109.95);
 
     expect(price.amountInCents).toBe(10995);
-    expect(price.toDecimal()).toBe(109.95);
+    expect(price.toDecimal()).toBeCloseTo(109.95, 10);
     expect(price.currency).toBe('USD');
   });
 
@@ -62,7 +62,7 @@ describe('Rating', () => {
   it('accepts rates between 0 and 5', () => {
     const rating = Rating.create(3.9, 120);
 
-    expect(rating.rate).toBe(3.9);
+    expect(rating.rate).toBeCloseTo(3.9, 10);
     expect(rating.count).toBe(120);
   });
 

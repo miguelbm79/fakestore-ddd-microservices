@@ -1,13 +1,10 @@
 import { DomainError } from './domain-error.js';
 
-/** ISO 4217 currency code, e.g. "USD" or "COP". */
-export type Currency = string;
-
 const ISO_4217_CODE = /^[A-Z]{3}$/;
 const CENTS_PER_UNIT = 100;
 
 export class CurrencyMismatchError extends DomainError {
-  constructor(expected: Currency, received: Currency) {
+  constructor(expected: string, received: string) {
     super(`Cannot combine amounts in ${received} with amounts in ${expected}.`);
   }
 }
@@ -19,10 +16,11 @@ export class CurrencyMismatchError extends DomainError {
 export class Money {
   private constructor(
     public readonly amountInCents: number,
-    public readonly currency: Currency,
+    /** ISO 4217 currency code, e.g. "USD" or "COP" (validated on creation). */
+    public readonly currency: string,
   ) {}
 
-  public static fromCents(amountInCents: number, currency: Currency): Money {
+  public static fromCents(amountInCents: number, currency: string): Money {
     if (!Number.isSafeInteger(amountInCents) || amountInCents < 0) {
       throw new DomainError(
         `Money amount must be a non-negative whole number of cents, received ${String(amountInCents)}.`,
@@ -34,7 +32,7 @@ export class Money {
     return new Money(amountInCents, currency);
   }
 
-  public static zero(currency: Currency): Money {
+  public static zero(currency: string): Money {
     return Money.fromCents(0, currency);
   }
 

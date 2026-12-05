@@ -102,7 +102,7 @@ describe('CircuitBreaker', () => {
   it('allows only one trial call at a time while half-open', async () => {
     await failTimes(3);
     clock.advance(10_000);
-    let finishTrial: (value: string) => void = () => undefined;
+    let finishTrial!: (value: string) => void;
     const trial = breaker.execute(
       () =>
         new Promise<string>((resolve) => {

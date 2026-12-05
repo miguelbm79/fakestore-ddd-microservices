@@ -1,8 +1,5 @@
 import { DomainError } from '../shared/domain-error.js';
 
-/** ISO 4217 currency code, e.g. "USD" or "COP". */
-export type Currency = string;
-
 const ISO_4217_CODE = /^[A-Z]{3}$/;
 const CENTS_PER_UNIT = 100;
 /** Tolerance for binary floating point noise, e.g. 109.95 * 100 = 10994.999999999998. */
@@ -15,10 +12,11 @@ const FLOATING_POINT_TOLERANCE = 1e-6;
 export class Money {
   private constructor(
     public readonly amountInCents: number,
-    public readonly currency: Currency,
+    /** ISO 4217 currency code, e.g. "USD" or "COP" (validated on creation). */
+    public readonly currency: string,
   ) {}
 
-  public static fromCents(amountInCents: number, currency: Currency = 'USD'): Money {
+  public static fromCents(amountInCents: number, currency = 'USD'): Money {
     if (!Number.isSafeInteger(amountInCents) || amountInCents < 0) {
       throw new DomainError(
         `Money amount must be a non-negative whole number of cents, received ${String(amountInCents)}.`,
@@ -30,7 +28,7 @@ export class Money {
     return new Money(amountInCents, currency);
   }
 
-  public static fromDecimal(amount: number, currency: Currency = 'USD'): Money {
+  public static fromDecimal(amount: number, currency = 'USD'): Money {
     if (!Number.isFinite(amount) || amount < 0) {
       throw new DomainError(
         `Money amount must be a non-negative number, received ${String(amount)}.`,

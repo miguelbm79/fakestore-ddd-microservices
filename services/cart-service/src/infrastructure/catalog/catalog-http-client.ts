@@ -2,7 +2,11 @@ import type { Logger } from 'pino';
 import { z } from 'zod';
 
 import { UpstreamServiceError, UpstreamUnavailableError } from '@fakestore/service-kit/errors';
-import { currentRequestId, REQUEST_ID_HEADER } from '@fakestore/service-kit/http';
+import {
+  currentRequestId,
+  REQUEST_ID_HEADER,
+  stripTrailingSlashes,
+} from '@fakestore/service-kit/http';
 import {
   type CircuitBreaker,
   CircuitOpenError,
@@ -97,7 +101,7 @@ export class CatalogHttpClient implements ProductCatalog {
   private readonly baseUrl: string;
 
   constructor(private readonly options: CatalogHttpClientOptions) {
-    this.baseUrl = options.baseUrl.replace(/\/+$/, '');
+    this.baseUrl = stripTrailingSlashes(options.baseUrl);
   }
 
   public async findProduct(productId: ProductId): Promise<ProductSnapshot | null> {

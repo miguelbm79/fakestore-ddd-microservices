@@ -6,8 +6,8 @@ export const SORT_ORDERS = ['asc', 'desc'] as const;
 export type SortOrder = (typeof SORT_ORDERS)[number];
 
 export interface ProductQuery {
-  readonly limit?: number | undefined;
-  readonly sort?: SortOrder | undefined;
+  readonly limit?: number;
+  readonly sort?: SortOrder;
 }
 
 /**

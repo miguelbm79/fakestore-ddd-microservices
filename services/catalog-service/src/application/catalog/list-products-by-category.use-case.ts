@@ -7,8 +7,8 @@ import { toProductDto, type ProductDto } from './product-dto.js';
 
 export interface ListProductsByCategoryInput {
   readonly category: string;
-  readonly limit?: number | undefined;
-  readonly sort?: SortOrder | undefined;
+  readonly limit?: number;
+  readonly sort?: SortOrder;
 }
 
 export interface ListProductsByCategoryDependencies {

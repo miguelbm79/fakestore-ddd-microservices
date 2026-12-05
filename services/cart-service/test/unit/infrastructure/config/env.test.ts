@@ -33,11 +33,11 @@ describe('loadConfig', () => {
     const config = loadConfig({
       DATABASE_URL: 'postgresql://user:secret@db:5432/cart',
       DATABASE_MIGRATE_ON_START: 'false',
-      CATALOG_SERVICE_URL: 'http://catalog-service:3001',
+      CATALOG_SERVICE_URL: 'https://catalog.internal',
     });
 
     expect(config.database.migrateOnStart).toBe(false);
-    expect(config.catalog.baseUrl).toBe('http://catalog-service:3001');
+    expect(config.catalog.baseUrl).toBe('https://catalog.internal');
   });
 
   it.each([

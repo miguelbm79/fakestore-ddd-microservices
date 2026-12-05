@@ -1,4 +1,4 @@
-import { Money, type Currency } from '../shared/money.js';
+import { Money } from '../shared/money.js';
 import {
   CartNotActiveError,
   CartProductLimitError,
@@ -20,7 +20,7 @@ export interface CartState {
   readonly id: CartId;
   readonly customerId: CustomerId;
   readonly status: CartStatus;
-  readonly currency: Currency;
+  readonly currency: string;
   readonly items: readonly CartItem[];
   /** Optimistic locking: incremented on every save; 0 means "never saved". */
   readonly version: number;
@@ -31,7 +31,7 @@ export interface CartState {
 
 export interface CreateCartInput {
   readonly customerId: CustomerId;
-  readonly currency: Currency;
+  readonly currency: string;
   readonly now: Date;
 }
 
@@ -181,7 +181,7 @@ export class Cart {
     return this.state.customerId;
   }
 
-  public get currency(): Currency {
+  public get currency(): string {
     return this.state.currency;
   }
 

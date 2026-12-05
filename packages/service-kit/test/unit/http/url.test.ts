@@ -4,9 +4,9 @@ import { stripTrailingSlashes } from '../../../src/http/url.js';
 
 describe('stripTrailingSlashes', () => {
   it.each([
-    ['http://catalog:3001/', 'http://catalog:3001'],
-    ['http://catalog:3001///', 'http://catalog:3001'],
-    ['http://catalog:3001/api', 'http://catalog:3001/api'],
+    ['https://catalog.internal/', 'https://catalog.internal'],
+    ['https://catalog.internal///', 'https://catalog.internal'],
+    ['https://catalog.internal/api', 'https://catalog.internal/api'],
     ['/', ''],
     ['', ''],
   ])('%j -> %j', (input, expected) => {
