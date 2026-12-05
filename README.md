@@ -52,36 +52,51 @@ Dependencies point inwards: `interfaces` → `application` → `domain` ← `inf
 - **Errors:** RFC 9457 Problem Details
 - **Resilience:** timeouts, retries with exponential backoff and jitter, circuit breaker, TTL cache with request coalescing
 - **Quality:** Vitest, Supertest, Mock Service Worker, ESLint (type-aware rules), Prettier, Husky, lint-staged, commitlint
+- **Security:** JWT (RS256) with `jose`, JWKS, API gateway with `http-proxy-middleware`, `express-rate-limit`, CORS
 - **Persistence:** PostgreSQL 18 (`pg`, hand-written SQL, versioned migrations, optimistic locking), PGlite for tests
-- **Planned:** containerized services, GitHub Actions, SonarCloud, AWS, Vue 3
+- **Planned:** containerized services, GitHub Actions, SonarQube Cloud, OpenAPI docs, AWS, Vue 3
 
 ## Getting started
 
-Requirements: Node.js 22.13 or newer (see `.nvmrc`), npm and Docker (for PostgreSQL).
+Requirements: Node.js 22.15 or newer (see `.nvmrc`), npm and Docker (for PostgreSQL).
 
 ```bash
 npm install
 npm run check          # format check, lint, typecheck and tests (no Docker needed)
 ```
 
-Run the services locally (each command in its own terminal):
+Run the system locally. Copy the example settings once:
 
 ```bash
-cp services/catalog-service/.env.example services/catalog-service/.env
-cp services/cart-service/.env.example services/cart-service/.env
+for service in catalog-service cart-service identity-service api-gateway; do
+  cp services/$service/.env.example services/$service/.env
+done
+```
 
+Then start the database and each service in its own terminal:
+
+```bash
 npm run db:up          # PostgreSQL in Docker on port 5433
 npm run dev:catalog    # http://localhost:3001
 npm run dev:cart       # http://localhost:3002 (creates its tables on startup)
+npm run dev:identity   # http://localhost:3003
+npm run dev:gateway    # http://localhost:3000  <- the only URL clients use
 ```
 
-Try it:
+Try it through the gateway (the demo users are [Fake Store's public test users](https://fakestoreapi.com/users), e.g. `mor_2314` / `83r5^_`):
 
 ```bash
-curl "http://localhost:3001/products?limit=3"
-curl -X POST http://localhost:3002/cart/items \
-  -H "x-customer-id: 1" -H "content-type: application/json" \
+curl "http://localhost:3000/api/products?limit=3"
+
+TOKEN=$(curl -s -X POST http://localhost:3000/api/auth/login \
+  -H "content-type: application/json" \
+  -d '{"username": "mor_2314", "password": "83r5^_"}' | jq -r .data.accessToken)
+
+curl -X POST http://localhost:3000/api/cart/items \
+  -H "authorization: Bearer $TOKEN" -H "content-type: application/json" \
   -d '{"productId": 1, "quantity": 2}'
+
+curl http://localhost:3000/health/services
 ```
 
 ### Useful scripts
@@ -97,9 +112,94 @@ curl -X POST http://localhost:3002/cart/items \
 | `npm run db:up`         | Start PostgreSQL in Docker and wait until healthy |
 | `npm run db:down`       | Stop PostgreSQL (data is kept)                    |
 
+## Public API (through the gateway)
+
+Base URL: `http://localhost:3000`. Clients only talk to the gateway; services are internal.
+
+| Method | Path                                                    | Auth | Forwarded to                |
+| ------ | ------------------------------------------------------- | ---- | --------------------------- |
+| POST   | `/api/auth/login`                                       | —    | identity `POST /auth/login` |
+| GET    | `/api/users/me`                                         | JWT  | identity `GET /users/me`    |
+| GET    | `/api/products`, `/api/products/:id`                    | —    | catalog                     |
+| GET    | `/api/categories`, `/api/categories/:category/products` | —    | catalog                     |
+| \*     | `/api/cart/**`                                          | JWT  | cart (see Cart service API) |
+| GET    | `/health/services`                                      | —    | readiness of every service  |
+
+**Login response**
+
+```json
+{
+  "data": {
+    "accessToken": "eyJhbGciOiJSUzI1NiIsImtpZCI6...",
+    "tokenType": "Bearer",
+    "expiresIn": 900,
+    "user": {
+      "id": 2,
+      "username": "mor_2314",
+      "email": "morrison@gmail.com",
+      "firstName": "david",
+      "lastName": "morrison",
+      "displayName": "David Morrison"
+    }
+  }
+}
+```
+
+**How authentication works**
+
+```mermaid
+sequenceDiagram
+    participant W as Web app
+    participant G as API gateway
+    participant I as identity-service
+    participant FS as Fake Store API
+    participant C as cart-service
+    W->>G: POST /api/auth/login {username, password}
+    G->>I: POST /auth/login (rate limited: failed attempts)
+    I->>FS: POST /auth/login (verify credentials)
+    FS-->>I: 201 (Fake Store token is discarded)
+    I->>FS: GET /users (profile; passwords are dropped by the ACL)
+    I-->>W: our JWT signed with RS256 (15 min)
+    W->>G: POST /api/cart/items + Authorization: Bearer JWT
+    G->>G: verify signature, iss, aud, exp with cached JWKS
+    G->>C: POST /cart/items + x-customer-id (from token sub)
+    C-->>W: 200 cart
+```
+
+| Status | When                                                               |
+| ------ | ------------------------------------------------------------------ |
+| 401    | Missing, invalid, expired or foreign token; wrong credentials      |
+| 429    | Too many requests, or too many failed logins (`RateLimit` headers) |
+| 502    | A service is down                                                  |
+| 503    | Tokens cannot be verified (public keys unavailable)                |
+| 504    | A service did not answer in time                                   |
+
+### Gateway configuration
+
+| Variable                                                            | Default                                        | Description                              |
+| ------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------- |
+| `PORT`                                                              | `3000`                                         | HTTP port                                |
+| `CATALOG_SERVICE_URL` / `CART_SERVICE_URL` / `IDENTITY_SERVICE_URL` | `http://localhost:3001` / `3002` / `3003`      | Downstream services                      |
+| `JWT_JWKS_URL`                                                      | `http://localhost:3003/.well-known/jwks.json`  | Public keys to verify tokens             |
+| `JWT_ISSUER` / `JWT_AUDIENCE`                                       | `fakestore-identity` / `fakestore-api`         | Expected token issuer and audience       |
+| `CORS_ALLOWED_ORIGINS`                                              | `http://localhost:5173`                        | Comma-separated browser origins          |
+| `RATE_LIMIT_MAX_REQUESTS`                                           | `300` per `RATE_LIMIT_WINDOW_MS` (60 s)        | Global limit per client IP               |
+| `LOGIN_RATE_LIMIT_MAX_FAILURES`                                     | `10` per `LOGIN_RATE_LIMIT_WINDOW_MS` (15 min) | Failed logins per client IP              |
+| `PROXY_TIMEOUT_MS`                                                  | `10000`                                        | Maximum wait for a service               |
+| `TRUST_PROXY_HOPS`                                                  | `0`                                            | Reverse proxies in front (e.g. 1 on AWS) |
+
+### Identity configuration
+
+| Variable                       | Default                    | Description                                                              |
+| ------------------------------ | -------------------------- | ------------------------------------------------------------------------ |
+| `PORT`                         | `3003`                     | HTTP port                                                                |
+| `FAKE_STORE_BASE_URL`          | `https://fakestoreapi.com` | Credentials and user profiles                                            |
+| `JWT_PRIVATE_KEY`              | — (required in production) | RS256 PKCS#8 key; `npm run keys:generate -w @fakestore/identity-service` |
+| `JWT_ACCESS_TOKEN_TTL_SECONDS` | `900`                      | Access token lifetime                                                    |
+
 ## Catalog service API
 
-Base URL: `http://localhost:3001`
+Internal base URL: `http://localhost:3001` (public through the gateway as `/api/products` and `/api/categories`)
 
 | Method | Path                             | Query           | Description                                |
 | ------ | -------------------------------- | --------------- | ------------------------------------------ |
@@ -186,7 +286,7 @@ sequenceDiagram
 
 ## Cart service API
 
-Base URL: `http://localhost:3002`. Every endpoint requires the `x-customer-id` header (in Phase 4 the API gateway sets it from the JWT).
+Internal base URL: `http://localhost:3002`. Clients call these endpoints through the gateway as `/api/cart/...` with a Bearer token; the gateway sets the required `x-customer-id` header from the token.
 
 | Method | Path                     | Body                       | Description                                     |
 | ------ | ------------------------ | -------------------------- | ----------------------------------------------- |
@@ -281,27 +381,29 @@ TEST_DATABASE_URL=postgres://cart:cart@localhost:5433/cart npm test -w @fakestor
 - [x] **Phase 1 — Foundation:** monorepo, tooling, quality gates, ADRs, service skeleton
 - [x] **Phase 2 — Catalog service:** product domain, Fake Store anti-corruption layer, resilience, caching
 - [x] **Phase 3 — Cart service:** Cart aggregate and invariants, domain events, PostgreSQL persistence
-- [ ] **Phase 4 — Identity and API gateway:** login, JWT, routing, rate limiting
-- [ ] **Phase 5 — Containers and CI/CD:** Docker, Docker Compose, GitHub Actions, SonarCloud
+- [x] **Phase 4 — Identity and API gateway:** login, JWT, routing, rate limiting
+- [ ] **Phase 5 — Containers and CI/CD:** Docker, Docker Compose, GitHub Actions, SonarQube Cloud, OpenAPI
 - [ ] **Phase 6 — Web app:** Vue 3 storefront
 - [ ] **Phase 7 — Cloud:** deployment to AWS
 
 ## Architecture decision records
 
-| ADR                                                                     | Decision                                                  |
-| ----------------------------------------------------------------------- | --------------------------------------------------------- |
-| [0001](docs/adr/0001-record-architecture-decisions.md)                  | Record architecture decisions                             |
-| [0002](docs/adr/0002-monorepo-with-npm-workspaces.md)                   | Monorepo with npm workspaces                              |
-| [0003](docs/adr/0003-hexagonal-architecture-per-service.md)             | Hexagonal architecture and DDD layers                     |
-| [0004](docs/adr/0004-fake-store-as-external-read-only-system.md)        | Fake Store as an external read-only system                |
-| [0005](docs/adr/0005-no-shared-runtime-code-between-services.md)        | No shared runtime code between services                   |
-| [0006](docs/adr/0006-problem-details-for-http-errors.md)                | Problem Details (RFC 9457) for HTTP errors                |
-| [0007](docs/adr/0007-conventional-commits.md)                           | Conventional Commits enforced with Git hooks              |
-| [0008](docs/adr/0008-resilience-for-external-calls.md)                  | Resilience policies for calls to Fake Store               |
-| [0009](docs/adr/0009-money-in-minor-units.md)                           | Represent money as integer minor units                    |
-| [0010](docs/adr/0010-cart-aggregate-design.md)                          | Cart aggregate design                                     |
-| [0011](docs/adr/0011-cart-persistence-and-optimistic-locking.md)        | Cart persistence, optimistic locking and contract tests   |
-| [0012](docs/adr/0012-service-communication-and-identity-propagation.md) | Service-to-service communication and identity propagation |
+| ADR                                                                     | Decision                                                      |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------- |
+| [0001](docs/adr/0001-record-architecture-decisions.md)                  | Record architecture decisions                                 |
+| [0002](docs/adr/0002-monorepo-with-npm-workspaces.md)                   | Monorepo with npm workspaces                                  |
+| [0003](docs/adr/0003-hexagonal-architecture-per-service.md)             | Hexagonal architecture and DDD layers                         |
+| [0004](docs/adr/0004-fake-store-as-external-read-only-system.md)        | Fake Store as an external read-only system                    |
+| [0005](docs/adr/0005-no-shared-runtime-code-between-services.md)        | No shared runtime code between services                       |
+| [0006](docs/adr/0006-problem-details-for-http-errors.md)                | Problem Details (RFC 9457) for HTTP errors                    |
+| [0007](docs/adr/0007-conventional-commits.md)                           | Conventional Commits enforced with Git hooks                  |
+| [0008](docs/adr/0008-resilience-for-external-calls.md)                  | Resilience policies for calls to Fake Store                   |
+| [0009](docs/adr/0009-money-in-minor-units.md)                           | Represent money as integer minor units                        |
+| [0010](docs/adr/0010-cart-aggregate-design.md)                          | Cart aggregate design                                         |
+| [0011](docs/adr/0011-cart-persistence-and-optimistic-locking.md)        | Cart persistence, optimistic locking and contract tests       |
+| [0012](docs/adr/0012-service-communication-and-identity-propagation.md) | Service-to-service communication and identity propagation     |
+| [0013](docs/adr/0013-jwt-access-tokens-with-jwks.md)                    | Own JWT access tokens signed with RS256 and published as JWKS |
+| [0014](docs/adr/0014-api-gateway-responsibilities.md)                   | API gateway responsibilities                                  |
 
 ## License
 

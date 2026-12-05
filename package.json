@@ -7,7 +7,7 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=22.15.0"
   },
   "workspaces": [
     "services/*",
@@ -27,7 +27,9 @@
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose down",
     "dev:catalog": "npm run dev -w @fakestore/catalog-service",
-    "dev:cart": "npm run dev -w @fakestore/cart-service"
+    "dev:cart": "npm run dev -w @fakestore/cart-service",
+    "dev:identity": "npm run dev -w @fakestore/identity-service",
+    "dev:gateway": "npm run dev -w @fakestore/api-gateway"
   },
   "lint-staged": {
     "*.{ts,js,mjs,cjs,vue}": [
