@@ -1,0 +1,7 @@
+# Deliberate exceptions to the OpenAPI lint rules (redocly.yaml).
+services/api-gateway/openapi.yaml:
+  # Health checks answer 200 or 503 only; they are not rate limited and take no input.
+  operation-4xx-response:
+    - '#/paths/~1health~1live/get/responses'
+    - '#/paths/~1health~1ready/get/responses'
+    - '#/paths/~1health~1services/get/responses'

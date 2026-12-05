@@ -10,6 +10,7 @@ import type { TokenVerifier } from '../security/token-verifier.js';
 import { createAuthenticate, stripIdentityHeaders } from './middlewares/authentication.js';
 import { createErrorHandler, notFoundHandler } from './middlewares/error-handler.js';
 import { createRateLimiter } from './middlewares/rate-limit.js';
+import { createDocsRouter, type OpenApiDocument } from './routes/docs.routes.js';
 import { createHealthRouter } from './routes/health.routes.js';
 import { createServiceProxy, SERVICE_ROUTES } from './routes/service-routes.js';
 
@@ -17,6 +18,7 @@ export interface GatewayDependencies {
   readonly config: GatewayConfig;
   readonly logger: Logger;
   readonly tokenVerifier: TokenVerifier;
+  readonly openApiDocument: OpenApiDocument;
 }
 
 function applyEdgeMiddleware(app: Express, { config, logger }: GatewayDependencies): void {
@@ -65,7 +67,7 @@ function applyRateLimits(app: Express, { config }: GatewayDependencies): void {
  * are streamed to the services as they arrive.
  */
 export function createGatewayApp(dependencies: GatewayDependencies): Express {
-  const { config, logger, tokenVerifier } = dependencies;
+  const { config, logger, tokenVerifier, openApiDocument } = dependencies;
   const app = express();
 
   applyEdgeMiddleware(app, dependencies);
@@ -77,6 +79,7 @@ export function createGatewayApp(dependencies: GatewayDependencies): Express {
       timeoutMs: config.healthCheckTimeoutMs,
     }),
   );
+  app.use(createDocsRouter(openApiDocument));
   applyRateLimits(app, dependencies);
 
   const authenticate = createAuthenticate(tokenVerifier);

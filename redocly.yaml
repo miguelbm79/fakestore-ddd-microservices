@@ -1,0 +1,11 @@
+# OpenAPI linting (npm run openapi:lint). The contract is the gateway's public API.
+apis:
+  public:
+    root: services/api-gateway/openapi.yaml
+extends:
+  - recommended
+rules:
+  # Every operation must document how it fails and what it returns.
+  operation-4xx-response: error
+  operation-operationId-unique: error
+  no-unused-components: error

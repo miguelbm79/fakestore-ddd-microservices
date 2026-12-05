@@ -54,7 +54,10 @@ COPY --from=prod-deps /app/package.json ./
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/packages/service-kit/package.json packages/service-kit/
 COPY --from=build /app/packages/service-kit/dist packages/service-kit/dist
-COPY --from=build /app/services/${SERVICE}/package.json services/${SERVICE}/
+# package.json plus optional runtime assets: the gateway serves its OpenAPI contract.
+# (A wildcard that matches nothing is skipped, so other services build unchanged.)
+COPY --from=build /app/services/${SERVICE}/package.json /app/services/${SERVICE}/openapi.yam[l] \
+     services/${SERVICE}/
 COPY --from=build /app/services/${SERVICE}/dist services/${SERVICE}/dist
 
 # The app never runs npm or yarn: removing them leaves less for vulnerability scanners to flag.

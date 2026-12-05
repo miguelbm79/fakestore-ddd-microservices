@@ -5,6 +5,7 @@ import { PROBLEM_CONTENT_TYPE } from '@fakestore/service-kit/http';
 
 import { loadConfig } from '../../src/config/env.js';
 import { createGatewayApp } from '../../src/http/app.js';
+import { loadOpenApiDocument } from '../../src/http/routes/docs.routes.js';
 import { DEAD_SERVICE_URL, startFakeService, type FakeService } from '../helpers/fake-service.js';
 import { createSilentLogger } from '../helpers/silent-logger.js';
 import { createTestKeys, signToken, verifierFor, type TestKeys } from '../helpers/tokens.js';
@@ -45,6 +46,7 @@ function buildGateway(environment: NodeJS.ProcessEnv = {}): ReturnType<typeof cr
     config,
     logger: createSilentLogger(),
     tokenVerifier: verifierFor(keys),
+    openApiDocument: loadOpenApiDocument(),
   });
 }
 
