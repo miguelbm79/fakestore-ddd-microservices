@@ -1,0 +1,152 @@
+{
+  "app": {
+    "name": "Fake Store",
+    "skipToContent": "Skip to content",
+    "home": "Fake Store home"
+  },
+  "nav": {
+    "main": "Main",
+    "shop": "Shop",
+    "orders": "Orders",
+    "cart": "Cart, no items | Cart, {n} item | Cart, {n} items",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "greeting": "Hi, {name}",
+    "language": "Language",
+    "themeToDark": "Switch to dark theme",
+    "themeToLight": "Switch to light theme"
+  },
+  "categories": {
+    "electronics": "Electronics",
+    "jewelery": "Jewelry",
+    "men-s-clothing": "Men's clothing",
+    "women-s-clothing": "Women's clothing"
+  },
+  "catalog": {
+    "title": "All products",
+    "count": "No products | {n} product | {n} products",
+    "loading": "Loading products",
+    "filters": {
+      "label": "Filter products",
+      "category": "Category",
+      "all": "All",
+      "sort": "Sort by",
+      "sortFeatured": "Featured",
+      "sortPriceAsc": "Price: low to high",
+      "sortPriceDesc": "Price: high to low",
+      "sortRating": "Top rated",
+      "maxPrice": "Max price",
+      "anyPrice": "Any price",
+      "upTo": "Up to {price}",
+      "clear": "Clear filters"
+    },
+    "empty": {
+      "title": "No products match these filters",
+      "body": "Raise the max price or pick another category.",
+      "action": "Clear filters"
+    },
+    "error": {
+      "title": "The catalog is unavailable right now",
+      "body": "We couldn't load the products. Try again in a moment.",
+      "retry": "Try again"
+    }
+  },
+  "product": {
+    "back": "Back to shop",
+    "loading": "Loading product",
+    "rating": "Rated {rate} out of 5 by {count} people",
+    "quantity": "Quantity",
+    "add": "Add to cart",
+    "adding": "Adding…",
+    "signInToBuy": "Sign in to buy",
+    "limitNote": "Up to 10 units per product.",
+    "notFound": {
+      "title": "This product doesn't exist",
+      "body": "It may have been removed from the catalog.",
+      "action": "Back to shop"
+    }
+  },
+  "auth": {
+    "title": "Sign in",
+    "intro": "This store uses Fake Store's public demo accounts.",
+    "redirectNote": "Sign in to see your cart and orders.",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "demo": "Fill in the demo account",
+    "demoHint": "Demo account: {username} / {password}",
+    "errors": {
+      "required": "Enter your username and password.",
+      "invalid": "Wrong username or password.",
+      "tooMany": "Too many failed attempts. Try again in {n} minute. | Too many failed attempts. Try again in {n} minutes.",
+      "unavailable": "Sign-in is unavailable right now. Try again in a moment."
+    }
+  },
+  "cart": {
+    "title": "Your cart",
+    "loading": "Loading your cart",
+    "unitPrice": "{price} each",
+    "decrease": "Remove one {title}",
+    "increase": "Add one more {title}",
+    "remove": "Remove",
+    "removeLabel": "Remove {title} from the cart",
+    "summary": "Order summary",
+    "items": "No items | {n} item | {n} items",
+    "total": "Total",
+    "checkout": "Check out",
+    "checkingOut": "Placing order…",
+    "clear": "Empty cart",
+    "conflict": "Your cart changed in another tab. We reloaded it.",
+    "empty": {
+      "title": "Your cart is empty",
+      "body": "Products you add appear here.",
+      "action": "Browse products"
+    },
+    "error": {
+      "title": "Your cart is unavailable right now",
+      "body": "We couldn't load your cart. Try again in a moment.",
+      "retry": "Try again"
+    }
+  },
+  "orders": {
+    "title": "Your orders",
+    "loading": "Loading your orders",
+    "number": "Order {id}",
+    "placedOn": "Placed {date}",
+    "items": "{n} item | {n} items",
+    "total": "Total",
+    "justPlaced": "Order placed. It's at the top of your history.",
+    "empty": {
+      "title": "No orders yet",
+      "body": "Orders you check out appear here.",
+      "action": "Browse products"
+    },
+    "error": {
+      "title": "Your orders are unavailable right now",
+      "body": "We couldn't load your order history. Try again in a moment.",
+      "retry": "Try again"
+    }
+  },
+  "toast": {
+    "added": "Added to your cart",
+    "orderPlaced": "Order placed",
+    "signedOut": "Signed out",
+    "sessionExpired": "Your session expired. Sign in again.",
+    "actionFailed": "That didn't work. Try again.",
+    "dismiss": "Dismiss"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page you're looking for doesn't exist.",
+    "action": "Go to the shop"
+  },
+  "footer": {
+    "note": "Demo store built with Vue 3 and Node.js microservices. Product data comes from Fake Store API.",
+    "apiDocs": "API docs",
+    "source": "Source code"
+  },
+  "rating": {
+    "short": "{rate} ({count})"
+  }
+}

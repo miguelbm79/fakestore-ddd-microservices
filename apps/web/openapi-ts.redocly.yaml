@@ -1,0 +1,9 @@
+# Code generation only (npm run api:types). The contract is validated by `npm run openapi:lint`
+# with the strict rules in the root redocly.yaml.
+extends:
+  - minimal
+apis:
+  public:
+    root: ../../services/api-gateway/openapi.yaml
+    x-openapi-ts:
+      output: src/api/schema.d.ts

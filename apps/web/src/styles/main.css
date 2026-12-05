@@ -1,0 +1,105 @@
+@import 'tailwindcss';
+
+/* Dark mode follows the `dark` class on <html> (set by theme-init.js and useTheme). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Surfaces and text are CSS variables, so one class (bg-surface, text-fg...)
+ * works in both themes. The price-tag yellow and the ink on it stay the same in both.
+ */
+@theme {
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-tag: #ffd23f;
+  --color-tag-strong: #f5c100;
+  --color-ink: #14213d;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-edge: var(--edge);
+  --color-alert: var(--alert);
+  --color-success: var(--success);
+}
+
+:root {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --sunken: #e9edf2;
+  --fg: #14213d;
+  --fg-muted: #4a5568;
+  --edge: #dde3ea;
+  --alert: #b4380a;
+  --success: #1f6f4a;
+  --focus: #1d4ed8;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0f1729;
+  --surface: #17213a;
+  --sunken: #111a2f;
+  --fg: #e8ecf3;
+  --fg-muted: #a8b2c7;
+  --edge: #2a3654;
+  --alert: #ff9b73;
+  --success: #6fd3a2;
+  --focus: #ffd23f;
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Primary action: the same yellow as the price tags, dark ink text (contrast 12:1). */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-tag px-5 py-2.5 font-semibold text-ink transition-colors hover:bg-tag-strong disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-edge bg-surface px-4 py-2 font-semibold text-fg transition-colors hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-quiet {
+    @apply inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold text-fg underline decoration-edge decoration-2 underline-offset-4 hover:decoration-fg;
+  }
+
+  .field {
+    @apply w-full rounded-md border border-edge bg-surface px-3 py-2 text-fg placeholder:text-fg-muted;
+  }
+}

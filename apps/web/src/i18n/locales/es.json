@@ -1,0 +1,152 @@
+{
+  "app": {
+    "name": "Fake Store",
+    "skipToContent": "Saltar al contenido",
+    "home": "Inicio de Fake Store"
+  },
+  "nav": {
+    "main": "Principal",
+    "shop": "Tienda",
+    "orders": "Pedidos",
+    "cart": "Carrito, sin productos | Carrito, {n} producto | Carrito, {n} productos",
+    "signIn": "Iniciar sesión",
+    "signOut": "Cerrar sesión",
+    "greeting": "Hola, {name}",
+    "language": "Idioma",
+    "themeToDark": "Cambiar a tema oscuro",
+    "themeToLight": "Cambiar a tema claro"
+  },
+  "categories": {
+    "electronics": "Electrónica",
+    "jewelery": "Joyería",
+    "men-s-clothing": "Ropa de hombre",
+    "women-s-clothing": "Ropa de mujer"
+  },
+  "catalog": {
+    "title": "Todos los productos",
+    "count": "Sin productos | {n} producto | {n} productos",
+    "loading": "Cargando productos",
+    "filters": {
+      "label": "Filtrar productos",
+      "category": "Categoría",
+      "all": "Todas",
+      "sort": "Ordenar por",
+      "sortFeatured": "Destacados",
+      "sortPriceAsc": "Precio: de menor a mayor",
+      "sortPriceDesc": "Precio: de mayor a menor",
+      "sortRating": "Mejor calificados",
+      "maxPrice": "Precio máximo",
+      "anyPrice": "Cualquier precio",
+      "upTo": "Hasta {price}",
+      "clear": "Quitar filtros"
+    },
+    "empty": {
+      "title": "Ningún producto coincide con estos filtros",
+      "body": "Sube el precio máximo o elige otra categoría.",
+      "action": "Quitar filtros"
+    },
+    "error": {
+      "title": "El catálogo no está disponible en este momento",
+      "body": "No pudimos cargar los productos. Inténtalo de nuevo en un momento.",
+      "retry": "Reintentar"
+    }
+  },
+  "product": {
+    "back": "Volver a la tienda",
+    "loading": "Cargando producto",
+    "rating": "Calificación de {rate} sobre 5 de {count} personas",
+    "quantity": "Cantidad",
+    "add": "Agregar al carrito",
+    "adding": "Agregando…",
+    "signInToBuy": "Inicia sesión para comprar",
+    "limitNote": "Máximo 10 unidades por producto.",
+    "notFound": {
+      "title": "Este producto no existe",
+      "body": "Es posible que lo hayan retirado del catálogo.",
+      "action": "Volver a la tienda"
+    }
+  },
+  "auth": {
+    "title": "Iniciar sesión",
+    "intro": "Esta tienda usa las cuentas demo públicas de Fake Store.",
+    "redirectNote": "Inicia sesión para ver tu carrito y tus pedidos.",
+    "username": "Usuario",
+    "password": "Contraseña",
+    "submit": "Iniciar sesión",
+    "submitting": "Iniciando sesión…",
+    "demo": "Usar la cuenta demo",
+    "demoHint": "Cuenta demo: {username} / {password}",
+    "errors": {
+      "required": "Escribe tu usuario y tu contraseña.",
+      "invalid": "Usuario o contraseña incorrectos.",
+      "tooMany": "Demasiados intentos fallidos. Inténtalo de nuevo en {n} minuto. | Demasiados intentos fallidos. Inténtalo de nuevo en {n} minutos.",
+      "unavailable": "El inicio de sesión no está disponible en este momento. Inténtalo de nuevo en un momento."
+    }
+  },
+  "cart": {
+    "title": "Tu carrito",
+    "loading": "Cargando tu carrito",
+    "unitPrice": "{price} c/u",
+    "decrease": "Quitar una unidad de {title}",
+    "increase": "Agregar una unidad más de {title}",
+    "remove": "Quitar",
+    "removeLabel": "Quitar {title} del carrito",
+    "summary": "Resumen del pedido",
+    "items": "Sin productos | {n} producto | {n} productos",
+    "total": "Total",
+    "checkout": "Pagar",
+    "checkingOut": "Realizando el pedido…",
+    "clear": "Vaciar carrito",
+    "conflict": "Tu carrito cambió en otra pestaña. Lo volvimos a cargar.",
+    "empty": {
+      "title": "Tu carrito está vacío",
+      "body": "Los productos que agregues aparecerán aquí.",
+      "action": "Ver productos"
+    },
+    "error": {
+      "title": "Tu carrito no está disponible en este momento",
+      "body": "No pudimos cargar tu carrito. Inténtalo de nuevo en un momento.",
+      "retry": "Reintentar"
+    }
+  },
+  "orders": {
+    "title": "Tus pedidos",
+    "loading": "Cargando tus pedidos",
+    "number": "Pedido {id}",
+    "placedOn": "Realizado el {date}",
+    "items": "{n} producto | {n} productos",
+    "total": "Total",
+    "justPlaced": "Pedido realizado. Está de primero en tu historial.",
+    "empty": {
+      "title": "Aún no tienes pedidos",
+      "body": "Los pedidos que pagues aparecerán aquí.",
+      "action": "Ver productos"
+    },
+    "error": {
+      "title": "Tus pedidos no están disponibles en este momento",
+      "body": "No pudimos cargar tu historial de pedidos. Inténtalo de nuevo en un momento.",
+      "retry": "Reintentar"
+    }
+  },
+  "toast": {
+    "added": "Agregado a tu carrito",
+    "orderPlaced": "Pedido realizado",
+    "signedOut": "Sesión cerrada",
+    "sessionExpired": "Tu sesión expiró. Vuelve a iniciar sesión.",
+    "actionFailed": "No funcionó. Inténtalo de nuevo.",
+    "dismiss": "Cerrar"
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "body": "La página que buscas no existe.",
+    "action": "Ir a la tienda"
+  },
+  "footer": {
+    "note": "Tienda demo hecha con Vue 3 y microservicios en Node.js. Los datos de productos vienen de Fake Store API.",
+    "apiDocs": "Documentación del API",
+    "source": "Código fuente"
+  },
+  "rating": {
+    "short": "{rate} ({count})"
+  }
+}

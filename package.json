@@ -25,6 +25,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "openapi:lint": "redocly lint",
+    "api:types": "cd apps/web && npx --yes openapi-typescript@7.13.0 --redocly openapi-ts.redocly.yaml && prettier --write src/api/schema.d.ts",
     "check": "npm run format:check && npm run lint && npm run openapi:lint && npm run typecheck && npm run test",
     "prepare": "husky",
     "db:up": "docker compose up -d --wait postgres",
@@ -37,7 +38,8 @@
     "dev:catalog": "npm run dev -w @fakestore/catalog-service",
     "dev:cart": "npm run dev -w @fakestore/cart-service",
     "dev:identity": "npm run dev -w @fakestore/identity-service",
-    "dev:gateway": "npm run dev -w @fakestore/api-gateway"
+    "dev:gateway": "npm run dev -w @fakestore/api-gateway",
+    "dev:web": "npm run dev -w @fakestore/web"
   },
   "lint-staged": {
     "*.{ts,js,mjs,cjs,vue}": [
@@ -57,11 +59,19 @@
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-sonarjs": "^4.2.3",
+    "eslint-plugin-vue": "^10.13.0",
     "globals": "^17.15.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.3",
     "prettier": "^3.10.2",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.74.0",
+    "vue-eslint-parser": "^10.5.1"
+  },
+  "overrides": {
+    "js-beautify": {
+      "glob": "^14.0.7",
+      "minimatch": "^11.0.10"
+    }
   }
 }

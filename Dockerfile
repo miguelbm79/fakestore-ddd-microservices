@@ -20,6 +20,7 @@ ENV NPM_CONFIG_UPDATE_NOTIFIER=false \
 # Dependency layers are cached until one of these files changes, not on every code change.
 FROM toolchain AS manifests
 COPY package.json package-lock.json ./
+COPY apps/web/package.json apps/web/
 COPY packages/service-kit/package.json packages/service-kit/
 COPY services/api-gateway/package.json services/api-gateway/
 COPY services/cart-service/package.json services/cart-service/
