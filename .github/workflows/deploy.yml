@@ -1,0 +1,153 @@
+name: Deploy
+
+# Continuous delivery to AWS (see infra/README.md and ADR 0024). The CI workflow calls it after
+# every green push to main; it can also be started by hand to redeploy main or to delete the AWS
+# environment. Either way, the job waits for an approval in the "production" GitHub environment,
+# and only that environment can assume the AWS role (OIDC: no access keys are stored anywhere).
+on:
+  workflow_call:
+    inputs:
+      action:
+        description: 'deploy or destroy'
+        type: string
+        default: deploy
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'deploy: install the current main. destroy: delete every AWS resource.'
+        type: choice
+        options: [deploy, destroy]
+        default: deploy
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: us-east-2
+  TERRAFORM_VERSION: 1.17.3
+  # Fake Store blocks AWS addresses (HTTP 403, ADR 0019), so production runs with the stub.
+  # Set the FAKE_STORE_MODE repository variable to "real" if that ever changes.
+  FAKE_STORE_MODE: ${{ vars.FAKE_STORE_MODE || 'stub' }}
+
+jobs:
+  deploy:
+    name: Deploy to AWS
+    if: inputs.action != 'destroy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment:
+      name: production
+      url: ${{ steps.terraform.outputs.site_url }}
+    # One deployment at a time; a new one waits instead of cancelling a half-done one.
+    concurrency:
+      group: aws-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # OIDC token, exchanged for short-lived AWS credentials
+      packages: read # read the images CI pushed to GHCR
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: fakestore-deploy-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Infrastructure (Terraform plan and apply)
+        id: terraform
+        working-directory: infra/terraform
+        env:
+          TF_IN_AUTOMATION: 'true'
+          TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}
+        run: |
+          bash init-backend.sh
+          terraform plan -input=false -out=tfplan
+          terraform apply -input=false tfplan
+          {
+            echo "site_url=$(terraform output -raw site_url)"
+            echo "instance_id=$(terraform output -raw instance_id)"
+            echo "image_registry=$(terraform output -raw image_registry)"
+            echo "releases_bucket=$(terraform output -raw releases_bucket)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Promote the images CI built (GHCR to ECR)
+        env:
+          IMAGE_REGISTRY: ${{ steps.terraform.outputs.image_registry }}
+          GHCR_PREFIX: ghcr.io/${{ github.repository_owner }}/fakestore
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: bash infra/deploy/promote-images.sh
+
+      - name: Upload the release bundle
+        env:
+          RELEASES_BUCKET: ${{ steps.terraform.outputs.releases_bucket }}
+        run: |
+          tar -czf release.tgz docker-compose.yml docker-compose.stub.yml infra/deploy tools/fake-store-stub
+          aws s3 cp release.tgz "s3://$RELEASES_BUCKET/releases/$IMAGE_TAG.tgz" --only-show-errors
+
+      - name: Install the release on the instance (SSM Run Command)
+        env:
+          INSTANCE_ID: ${{ steps.terraform.outputs.instance_id }}
+          RELEASES_BUCKET: ${{ steps.terraform.outputs.releases_bucket }}
+          IMAGE_REGISTRY: ${{ steps.terraform.outputs.image_registry }}
+        run: bash infra/deploy/run-on-host.sh
+
+      - name: Verify the public site
+        env:
+          SITE_URL: ${{ steps.terraform.outputs.site_url }}
+        run: |
+          bash infra/deploy/verify.sh "$SITE_URL"
+          {
+            echo "### Deployed ${IMAGE_TAG:0:7}"
+            echo ""
+            echo "Store: $SITE_URL"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  destroy:
+    name: Destroy the AWS environment
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'destroy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production
+    concurrency:
+      group: aws-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: fakestore-destroy-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      # Deletes everything Terraform created (data included). The bootstrap stack stays.
+      - name: Terraform destroy
+        working-directory: infra/terraform
+        env:
+          TF_IN_AUTOMATION: 'true'
+          TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}
+        run: |
+          bash init-backend.sh
+          terraform destroy -input=false -auto-approve

@@ -31,3 +31,9 @@ updates:
     schedule:
       interval: weekly
       day: monday
+
+  - package-ecosystem: terraform
+    directory: /infra/terraform
+    schedule:
+      interval: weekly
+      day: monday
