@@ -52,35 +52,50 @@ Dependencies point inwards: `interfaces` → `application` → `domain` ← `inf
 - **Errors:** RFC 9457 Problem Details
 - **Resilience:** timeouts, retries with exponential backoff and jitter, circuit breaker, TTL cache with request coalescing
 - **Quality:** Vitest, Supertest, Mock Service Worker, ESLint (type-aware rules), Prettier, Husky, lint-staged, commitlint
-- **Planned:** PostgreSQL, Docker and Docker Compose, GitHub Actions, SonarCloud, AWS, Vue 3
+- **Persistence:** PostgreSQL 18 (`pg`, hand-written SQL, versioned migrations, optimistic locking), PGlite for tests
+- **Planned:** containerized services, GitHub Actions, SonarCloud, AWS, Vue 3
 
 ## Getting started
 
-Requirements: Node.js 22.13 or newer (see `.nvmrc`) and npm.
+Requirements: Node.js 22.13 or newer (see `.nvmrc`), npm and Docker (for PostgreSQL).
 
 ```bash
 npm install
-npm run check          # format check, lint, typecheck and tests
+npm run check          # format check, lint, typecheck and tests (no Docker needed)
 ```
 
-Run the catalog service in watch mode:
+Run the services locally (each command in its own terminal):
 
 ```bash
 cp services/catalog-service/.env.example services/catalog-service/.env
-npm run dev -w @fakestore/catalog-service
-curl http://localhost:3001/products?limit=3
+cp services/cart-service/.env.example services/cart-service/.env
+
+npm run db:up          # PostgreSQL in Docker on port 5433
+npm run dev:catalog    # http://localhost:3001
+npm run dev:cart       # http://localhost:3002 (creates its tables on startup)
+```
+
+Try it:
+
+```bash
+curl "http://localhost:3001/products?limit=3"
+curl -X POST http://localhost:3002/cart/items \
+  -H "x-customer-id: 1" -H "content-type: application/json" \
+  -d '{"productId": 1, "quantity": 2}'
 ```
 
 ### Useful scripts
 
-| Command                 | What it does                                  |
-| ----------------------- | --------------------------------------------- |
-| `npm run check`         | Format check, lint, typecheck and tests       |
-| `npm test`              | Run all test suites                           |
-| `npm run test:coverage` | Tests with coverage (80% minimum per service) |
-| `npm run lint:fix`      | Fix lint issues                               |
-| `npm run format`        | Format the codebase                           |
-| `npm run build`         | Compile every workspace                       |
+| Command                 | What it does                                      |
+| ----------------------- | ------------------------------------------------- |
+| `npm run check`         | Format check, lint, typecheck and tests           |
+| `npm test`              | Run all test suites                               |
+| `npm run test:coverage` | Tests with coverage (80% minimum per service)     |
+| `npm run lint:fix`      | Fix lint issues                                   |
+| `npm run format`        | Format the codebase                               |
+| `npm run build`         | Compile every workspace                           |
+| `npm run db:up`         | Start PostgreSQL in Docker and wait until healthy |
+| `npm run db:down`       | Stop PostgreSQL (data is kept)                    |
 
 ## Catalog service API
 
@@ -169,11 +184,103 @@ sequenceDiagram
     R-->>C: 200 { data }
 ```
 
+## Cart service API
+
+Base URL: `http://localhost:3002`. Every endpoint requires the `x-customer-id` header (in Phase 4 the API gateway sets it from the JWT).
+
+| Method | Path                     | Body                       | Description                                     |
+| ------ | ------------------------ | -------------------------- | ----------------------------------------------- |
+| GET    | `/cart`                  | —                          | Current active cart (404 if none)               |
+| POST   | `/cart/items`            | `{ productId, quantity? }` | Add a product (creates the cart if needed)      |
+| PATCH  | `/cart/items/:productId` | `{ quantity }`             | Change the quantity of a product                |
+| DELETE | `/cart/items/:productId` | —                          | Remove a product                                |
+| DELETE | `/cart/items`            | —                          | Empty the cart                                  |
+| POST   | `/cart/checkout`         | —                          | Check out the cart                              |
+| GET    | `/cart/orders`           | —                          | Order history (checked-out carts, newest first) |
+
+```json
+{
+  "data": {
+    "id": "0b6c1f6e-7f7a-4f0e-9b8e-3e1f2d4c5a6b",
+    "customerId": 1,
+    "status": "ACTIVE",
+    "items": [
+      {
+        "productId": 1,
+        "title": "Fjallraven - Foldsack No. 1 Backpack, Fits 15 Laptops",
+        "image": "https://fakestoreapi.com/img/81fPKd-2AYL._AC_SL1500_t.png",
+        "unitPrice": { "amount": 109.95, "amountInCents": 10995, "currency": "USD" },
+        "quantity": 2,
+        "subtotal": { "amount": 219.9, "amountInCents": 21990, "currency": "USD" }
+      }
+    ],
+    "totalQuantity": 2,
+    "total": { "amount": 219.9, "amountInCents": 21990, "currency": "USD" },
+    "createdAt": "2026-12-05T15:00:00.000Z",
+    "updatedAt": "2026-12-05T15:00:00.000Z",
+    "checkedOutAt": null
+  }
+}
+```
+
+### Business rules
+
+| Rule                                             | Status    |
+| ------------------------------------------------ | --------- |
+| 1 to 10 units per product                        | 422       |
+| At most 20 different products per cart           | 422       |
+| An empty cart cannot be checked out              | 422       |
+| The product must exist in the catalog            | 404       |
+| One active cart per customer; concurrent changes | 409       |
+| Missing or invalid `x-customer-id`               | 401       |
+| Catalog failing / unavailable                    | 502 / 503 |
+
+### Configuration
+
+| Variable                            | Default                 | Description                                |
+| ----------------------------------- | ----------------------- | ------------------------------------------ |
+| `PORT`                              | `3002`                  | HTTP port                                  |
+| `DATABASE_URL`                      | — (required)            | PostgreSQL connection string               |
+| `DATABASE_POOL_MAX`                 | `10`                    | Maximum pooled connections                 |
+| `DATABASE_MIGRATE_ON_START`         | `true`                  | Apply pending migrations at startup        |
+| `CATALOG_SERVICE_URL`               | `http://localhost:3001` | Catalog service base URL                   |
+| `CATALOG_TIMEOUT_MS`                | `2000`                  | Timeout per catalog call                   |
+| `CATALOG_MAX_RETRIES`               | `1`                     | Retries for transient catalog failures     |
+| `CIRCUIT_BREAKER_FAILURE_THRESHOLD` | `5`                     | Consecutive failures that open the circuit |
+| `CIRCUIT_BREAKER_RESET_TIMEOUT_MS`  | `30000`                 | Time the circuit stays open                |
+
+### Adding a product, step by step
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant Cart as cart-service
+    participant Cat as catalog-service
+    participant DB as PostgreSQL
+    C->>Cart: POST /cart/items (x-customer-id, x-request-id)
+    Cart->>Cat: GET /products/1 (x-request-id forwarded)
+    Cat-->>Cart: title, image, price
+    Cart->>DB: load ACTIVE cart of the customer
+    Cart->>Cart: cart.addItem() checks the business rules
+    Cart->>DB: save in one transaction (optimistic locking)
+    Cart->>Cart: publish domain events (CartItemAdded)
+    Cart-->>C: 200 { data: cart }
+```
+
+### Testing the persistence layer
+
+Repository and migration tests run on **PGlite** (PostgreSQL compiled to WebAssembly) by default, so `npm test` needs no Docker. To run the same tests against a real PostgreSQL as well:
+
+```bash
+npm run db:up
+TEST_DATABASE_URL=postgres://cart:cart@localhost:5433/cart npm test -w @fakestore/cart-service
+```
+
 ## Roadmap
 
 - [x] **Phase 1 — Foundation:** monorepo, tooling, quality gates, ADRs, service skeleton
 - [x] **Phase 2 — Catalog service:** product domain, Fake Store anti-corruption layer, resilience, caching
-- [ ] **Phase 3 — Cart service:** Cart aggregate and invariants, domain events, PostgreSQL persistence
+- [x] **Phase 3 — Cart service:** Cart aggregate and invariants, domain events, PostgreSQL persistence
 - [ ] **Phase 4 — Identity and API gateway:** login, JWT, routing, rate limiting
 - [ ] **Phase 5 — Containers and CI/CD:** Docker, Docker Compose, GitHub Actions, SonarCloud
 - [ ] **Phase 6 — Web app:** Vue 3 storefront
@@ -181,17 +288,20 @@ sequenceDiagram
 
 ## Architecture decision records
 
-| ADR                                                              | Decision                                     |
-| ---------------------------------------------------------------- | -------------------------------------------- |
-| [0001](docs/adr/0001-record-architecture-decisions.md)           | Record architecture decisions                |
-| [0002](docs/adr/0002-monorepo-with-npm-workspaces.md)            | Monorepo with npm workspaces                 |
-| [0003](docs/adr/0003-hexagonal-architecture-per-service.md)      | Hexagonal architecture and DDD layers        |
-| [0004](docs/adr/0004-fake-store-as-external-read-only-system.md) | Fake Store as an external read-only system   |
-| [0005](docs/adr/0005-no-shared-runtime-code-between-services.md) | No shared runtime code between services      |
-| [0006](docs/adr/0006-problem-details-for-http-errors.md)         | Problem Details (RFC 9457) for HTTP errors   |
-| [0007](docs/adr/0007-conventional-commits.md)                    | Conventional Commits enforced with Git hooks |
-| [0008](docs/adr/0008-resilience-for-external-calls.md)           | Resilience policies for calls to Fake Store  |
-| [0009](docs/adr/0009-money-in-minor-units.md)                    | Represent money as integer minor units       |
+| ADR                                                                     | Decision                                                  |
+| ----------------------------------------------------------------------- | --------------------------------------------------------- |
+| [0001](docs/adr/0001-record-architecture-decisions.md)                  | Record architecture decisions                             |
+| [0002](docs/adr/0002-monorepo-with-npm-workspaces.md)                   | Monorepo with npm workspaces                              |
+| [0003](docs/adr/0003-hexagonal-architecture-per-service.md)             | Hexagonal architecture and DDD layers                     |
+| [0004](docs/adr/0004-fake-store-as-external-read-only-system.md)        | Fake Store as an external read-only system                |
+| [0005](docs/adr/0005-no-shared-runtime-code-between-services.md)        | No shared runtime code between services                   |
+| [0006](docs/adr/0006-problem-details-for-http-errors.md)                | Problem Details (RFC 9457) for HTTP errors                |
+| [0007](docs/adr/0007-conventional-commits.md)                           | Conventional Commits enforced with Git hooks              |
+| [0008](docs/adr/0008-resilience-for-external-calls.md)                  | Resilience policies for calls to Fake Store               |
+| [0009](docs/adr/0009-money-in-minor-units.md)                           | Represent money as integer minor units                    |
+| [0010](docs/adr/0010-cart-aggregate-design.md)                          | Cart aggregate design                                     |
+| [0011](docs/adr/0011-cart-persistence-and-optimistic-locking.md)        | Cart persistence, optimistic locking and contract tests   |
+| [0012](docs/adr/0012-service-communication-and-identity-propagation.md) | Service-to-service communication and identity propagation |
 
 ## License
 
