@@ -1,5 +1,11 @@
 # Fake Store — DDD Microservices
 
+[![CI](https://github.com/miguelbm79/fakestore-ddd-microservices/actions/workflows/ci.yml/badge.svg)](https://github.com/miguelbm79/fakestore-ddd-microservices/actions/workflows/ci.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=miguelbm79_fakestore-ddd-microservices&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=miguelbm79_fakestore-ddd-microservices)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=miguelbm79_fakestore-ddd-microservices&metric=coverage)](https://sonarcloud.io/summary/new_code?id=miguelbm79_fakestore-ddd-microservices)
+[![Duplicated Lines (%)](https://sonarcloud.io/api/project_badges/measure?project=miguelbm79_fakestore-ddd-microservices&metric=duplicated_lines_density)](https://sonarcloud.io/summary/new_code?id=miguelbm79_fakestore-ddd-microservices)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A demo e-commerce platform built with **Node.js**, **TypeScript** and **Express**, applying **Domain-Driven Design**, **hexagonal architecture**, **clean code** and **microservices**. Product and user data come from the public [Fake Store API](https://fakestoreapi.com); a **Vue 3** web app consumes the system through an API gateway secured with **JWT**.
 
 > Portfolio project by [Miguel Barrera](https://www.linkedin.com/in/miguel-barrera-472bb2217), Solutions Architect and Senior Full Stack Developer.
@@ -34,15 +40,19 @@ Why carts have their own database: Fake Store does not persist write operations,
 
 ```text
 src/
-├── domain/          # Entities, value objects, aggregates, domain events, ports. No framework code.
-├── application/     # Use cases that orchestrate the domain.
-├── infrastructure/  # Adapters: HTTP clients, repositories, config, logging, server.
-├── interfaces/      # Express routes, controllers, request validation, error mapping.
-├── shared/          # Small building blocks owned by this service (e.g. error types).
-└── main.ts          # Composition root: creates and wires all dependencies.
+├── domain/             # Entities, value objects, aggregates, domain events, ports. No framework code.
+├── application/        # Use cases that orchestrate the domain.
+├── infrastructure/     # Adapters: HTTP clients, repositories, configuration.
+├── interfaces/         # Express routes: request validation and mapping to use cases.
+├── composition-root.ts # Creates and wires the service's dependencies.
+└── main.ts             # Startup sequence.
 ```
 
 Dependencies point inwards: `interfaces` → `application` → `domain` ← `infrastructure`. See [ADR 0003](docs/adr/0003-hexagonal-architecture-per-service.md).
+
+### Shared chassis: `@fakestore/service-kit`
+
+Technical building blocks every service needs live in one workspace package, [`packages/service-kit`](packages/service-kit): errors and Problem Details, request logging and correlation ids, configuration validation, retry and circuit breaker, and graceful shutdown. It contains **no domain code**: each bounded context keeps its own model. Extracting it removed the duplicated code that SonarQube Cloud reported (24.7 % before, 0 % after). See [ADR 0015](docs/adr/0015-microservice-chassis-package.md).
 
 ## Tech stack
 
@@ -54,18 +64,33 @@ Dependencies point inwards: `interfaces` → `application` → `domain` ← `inf
 - **Quality:** Vitest, Supertest, Mock Service Worker, ESLint (type-aware rules), Prettier, Husky, lint-staged, commitlint
 - **Security:** JWT (RS256) with `jose`, JWKS, API gateway with `http-proxy-middleware`, `express-rate-limit`, CORS
 - **Persistence:** PostgreSQL 18 (`pg`, hand-written SQL, versioned migrations, optimistic locking), PGlite for tests
-- **Planned:** containerized services, GitHub Actions, SonarQube Cloud, OpenAPI docs, AWS, Vue 3
+- **API contract:** OpenAPI 3.1 (contract first), Swagger UI, Redocly CLI lint, contract drift tests
+- **Containers:** multi-stage, multi-architecture Docker images (non-root, read-only), Docker Compose, Docker secrets
+- **CI/CD:** GitHub Actions, SonarQube Cloud (coverage and quality gate), GitHub Container Registry, Dependabot
+- **Planned:** Vue 3 web app, AWS deployment
 
 ## Getting started
 
-Requirements: Node.js 22.15 or newer (see `.nvmrc`), npm and Docker (for PostgreSQL).
+Requirements: Node.js 22.15 or newer (see `.nvmrc`), npm and Docker.
 
 ```bash
 npm install
-npm run check          # format check, lint, typecheck and tests (no Docker needed)
+npm run check          # format, lint, OpenAPI lint, typecheck and tests (no Docker needed)
 ```
 
-Run the system locally. Copy the example settings once:
+### Option A: the whole system in Docker
+
+```bash
+npm run secrets:generate   # once: JWT signing key in secrets/ (ignored by Git)
+npm run stack:up           # build the images and start everything; waits until healthy
+npm run test:smoke         # end-to-end checks through the gateway
+```
+
+Open the API documentation at <http://localhost:3000/docs> and try every endpoint from the browser. Stop with `npm run stack:down`.
+
+### Option B: development mode with hot reload
+
+Stop the Docker stack first (`npm run stack:down`): both use port 3000. Copy the example settings once:
 
 ```bash
 for service in catalog-service cart-service identity-service api-gateway; do
@@ -101,20 +126,28 @@ curl http://localhost:3000/health/services
 
 ### Useful scripts
 
-| Command                 | What it does                                      |
-| ----------------------- | ------------------------------------------------- |
-| `npm run check`         | Format check, lint, typecheck and tests           |
-| `npm test`              | Run all test suites                               |
-| `npm run test:coverage` | Tests with coverage (80% minimum per service)     |
-| `npm run lint:fix`      | Fix lint issues                                   |
-| `npm run format`        | Format the codebase                               |
-| `npm run build`         | Compile every workspace                           |
-| `npm run db:up`         | Start PostgreSQL in Docker and wait until healthy |
-| `npm run db:down`       | Stop PostgreSQL (data is kept)                    |
+| Command                    | What it does                                      |
+| -------------------------- | ------------------------------------------------- |
+| `npm run check`            | Format check, lint, typecheck and tests           |
+| `npm test`                 | Run all test suites                               |
+| `npm run test:coverage`    | Tests with coverage (80% minimum per service)     |
+| `npm run lint:fix`         | Fix lint issues                                   |
+| `npm run format`           | Format the codebase                               |
+| `npm run build`            | Compile every workspace                           |
+| `npm run db:up`            | Start PostgreSQL in Docker and wait until healthy |
+| `npm run db:down`          | Stop the containers (data is kept)                |
+| `npm run openapi:lint`     | Lint the OpenAPI contract                         |
+| `npm run secrets:generate` | Create the JWT signing key used by Docker Compose |
+| `npm run stack:up`         | Build and start the whole system in Docker        |
+| `npm run stack:logs`       | Follow the logs of every container                |
+| `npm run stack:down`       | Stop the whole system (data is kept)              |
+| `npm run test:smoke`       | End-to-end smoke test against a running system    |
 
 ## Public API (through the gateway)
 
 Base URL: `http://localhost:3000`. Clients only talk to the gateway; services are internal.
+
+The full contract is [`services/api-gateway/openapi.yaml`](services/api-gateway/openapi.yaml) (OpenAPI 3.1). The gateway serves it at `/openapi.json` and as **Swagger UI at `/docs`**. See [ADR 0017](docs/adr/0017-openapi-contract-first.md).
 
 | Method | Path                                                    | Auth | Forwarded to                |
 | ------ | ------------------------------------------------------- | ---- | --------------------------- |
@@ -124,6 +157,7 @@ Base URL: `http://localhost:3000`. Clients only talk to the gateway; services ar
 | GET    | `/api/categories`, `/api/categories/:category/products` | —    | catalog                     |
 | \*     | `/api/cart/**`                                          | JWT  | cart (see Cart service API) |
 | GET    | `/health/services`                                      | —    | readiness of every service  |
+| GET    | `/docs`, `/openapi.json`                                | —    | API documentation           |
 
 **Login response**
 
@@ -195,6 +229,7 @@ sequenceDiagram
 | `PORT`                         | `3003`                     | HTTP port                                                                |
 | `FAKE_STORE_BASE_URL`          | `https://fakestoreapi.com` | Credentials and user profiles                                            |
 | `JWT_PRIVATE_KEY`              | — (required in production) | RS256 PKCS#8 key; `npm run keys:generate -w @fakestore/identity-service` |
+| `JWT_PRIVATE_KEY_FILE`         | —                          | Path to the key instead (Docker secret); `npm run secrets:generate`      |
 | `JWT_ACCESS_TOKEN_TTL_SECONDS` | `900`                      | Access token lifetime                                                    |
 
 ## Catalog service API
@@ -376,34 +411,60 @@ npm run db:up
 TEST_DATABASE_URL=postgres://cart:cart@localhost:5433/cart npm test -w @fakestore/cart-service
 ```
 
+## Containers and CI/CD
+
+**Images.** One multi-stage [`Dockerfile`](Dockerfile) builds every service (`--build-arg SERVICE=...`). The final image holds only compiled JavaScript and production dependencies, runs as the unprivileged `node` user, has a health check and no npm. Images are built for `linux/amd64` and `linux/arm64` (AWS Graviton). See [ADR 0016](docs/adr/0016-container-images-and-compose.md).
+
+**Compose.** [`docker-compose.yml`](docker-compose.yml) starts PostgreSQL and the four services in dependency order. Only the gateway publishes a port. Every Node.js container has a read-only file system, no Linux capabilities, a memory limit and rotated logs. The JWT key is a Docker secret, never an environment variable.
+
+**Pipeline.** Every push and pull request runs [`ci.yml`](.github/workflows/ci.yml). See [ADR 0018](docs/adr/0018-ci-pipeline.md).
+
+```mermaid
+flowchart LR
+    push["push / pull request"] --> quality
+    subgraph quality["quality"]
+        direction TB
+        q1["format · ESLint + SonarJS · OpenAPI lint"] --> q2["typecheck · build"]
+        q2 --> q3["tests + coverage<br/>(PGlite and real PostgreSQL)"]
+        q3 --> q4["SonarQube Cloud"]
+    end
+    quality --> e2e["e2e<br/>Docker Compose + smoke test"]
+    quality --> images["images × 4<br/>amd64 + arm64, SBOM"]
+    images -- "main only" --> ghcr[("GitHub Container Registry")]
+```
+
 ## Roadmap
 
 - [x] **Phase 1 — Foundation:** monorepo, tooling, quality gates, ADRs, service skeleton
 - [x] **Phase 2 — Catalog service:** product domain, Fake Store anti-corruption layer, resilience, caching
 - [x] **Phase 3 — Cart service:** Cart aggregate and invariants, domain events, PostgreSQL persistence
 - [x] **Phase 4 — Identity and API gateway:** login, JWT, routing, rate limiting
-- [ ] **Phase 5 — Containers and CI/CD:** Docker, Docker Compose, GitHub Actions, SonarQube Cloud, OpenAPI
+- [x] **Phase 5 — Containers and CI/CD:** shared chassis, Docker, Docker Compose, GitHub Actions, SonarQube Cloud, OpenAPI
 - [ ] **Phase 6 — Web app:** Vue 3 storefront
 - [ ] **Phase 7 — Cloud:** deployment to AWS
 
 ## Architecture decision records
 
-| ADR                                                                     | Decision                                                      |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------- |
-| [0001](docs/adr/0001-record-architecture-decisions.md)                  | Record architecture decisions                                 |
-| [0002](docs/adr/0002-monorepo-with-npm-workspaces.md)                   | Monorepo with npm workspaces                                  |
-| [0003](docs/adr/0003-hexagonal-architecture-per-service.md)             | Hexagonal architecture and DDD layers                         |
-| [0004](docs/adr/0004-fake-store-as-external-read-only-system.md)        | Fake Store as an external read-only system                    |
-| [0005](docs/adr/0005-no-shared-runtime-code-between-services.md)        | No shared runtime code between services                       |
-| [0006](docs/adr/0006-problem-details-for-http-errors.md)                | Problem Details (RFC 9457) for HTTP errors                    |
-| [0007](docs/adr/0007-conventional-commits.md)                           | Conventional Commits enforced with Git hooks                  |
-| [0008](docs/adr/0008-resilience-for-external-calls.md)                  | Resilience policies for calls to Fake Store                   |
-| [0009](docs/adr/0009-money-in-minor-units.md)                           | Represent money as integer minor units                        |
-| [0010](docs/adr/0010-cart-aggregate-design.md)                          | Cart aggregate design                                         |
-| [0011](docs/adr/0011-cart-persistence-and-optimistic-locking.md)        | Cart persistence, optimistic locking and contract tests       |
-| [0012](docs/adr/0012-service-communication-and-identity-propagation.md) | Service-to-service communication and identity propagation     |
-| [0013](docs/adr/0013-jwt-access-tokens-with-jwks.md)                    | Own JWT access tokens signed with RS256 and published as JWKS |
-| [0014](docs/adr/0014-api-gateway-responsibilities.md)                   | API gateway responsibilities                                  |
+| ADR                                                                     | Decision                                                         |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [0001](docs/adr/0001-record-architecture-decisions.md)                  | Record architecture decisions                                    |
+| [0002](docs/adr/0002-monorepo-with-npm-workspaces.md)                   | Monorepo with npm workspaces                                     |
+| [0003](docs/adr/0003-hexagonal-architecture-per-service.md)             | Hexagonal architecture and DDD layers                            |
+| [0004](docs/adr/0004-fake-store-as-external-read-only-system.md)        | Fake Store as an external read-only system                       |
+| [0005](docs/adr/0005-no-shared-runtime-code-between-services.md)        | ~~No shared runtime code between services~~ (superseded by 0015) |
+| [0006](docs/adr/0006-problem-details-for-http-errors.md)                | Problem Details (RFC 9457) for HTTP errors                       |
+| [0007](docs/adr/0007-conventional-commits.md)                           | Conventional Commits enforced with Git hooks                     |
+| [0008](docs/adr/0008-resilience-for-external-calls.md)                  | Resilience policies for calls to Fake Store                      |
+| [0009](docs/adr/0009-money-in-minor-units.md)                           | Represent money as integer minor units                           |
+| [0010](docs/adr/0010-cart-aggregate-design.md)                          | Cart aggregate design                                            |
+| [0011](docs/adr/0011-cart-persistence-and-optimistic-locking.md)        | Cart persistence, optimistic locking and contract tests          |
+| [0012](docs/adr/0012-service-communication-and-identity-propagation.md) | Service-to-service communication and identity propagation        |
+| [0013](docs/adr/0013-jwt-access-tokens-with-jwks.md)                    | Own JWT access tokens signed with RS256 and published as JWKS    |
+| [0014](docs/adr/0014-api-gateway-responsibilities.md)                   | API gateway responsibilities                                     |
+| [0015](docs/adr/0015-microservice-chassis-package.md)                   | Microservice chassis package for cross-cutting code              |
+| [0016](docs/adr/0016-container-images-and-compose.md)                   | Container images and local orchestration                         |
+| [0017](docs/adr/0017-openapi-contract-first.md)                         | Contract-first OpenAPI for the public API                        |
+| [0018](docs/adr/0018-ci-pipeline.md)                                    | Continuous integration pipeline                                  |
 
 ## License
 
