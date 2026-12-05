@@ -1,0 +1,41 @@
+# Offline mode: replaces the public Fake Store API with the local stub in tools/fake-store-stub.
+# Fake Store's Cloudflare protection answers 403 to data-center IPs (GitHub Actions runners,
+# cloud servers), so CI runs the system this way. See ADR 0019.
+#
+#   npm run stack:up:stub      (= docker compose -f docker-compose.yml -f docker-compose.stub.yml up)
+services:
+  fake-store:
+    image: node:26-alpine
+    command: ['node', '/stub/server.mjs']
+    user: node
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./tools/fake-store-stub:/stub:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  catalog-service:
+    environment:
+      FAKE_STORE_BASE_URL: http://fake-store:4000
+    depends_on:
+      fake-store:
+        condition: service_healthy
+
+  identity-service:
+    environment:
+      FAKE_STORE_BASE_URL: http://fake-store:4000
+    depends_on:
+      fake-store:
+        condition: service_healthy

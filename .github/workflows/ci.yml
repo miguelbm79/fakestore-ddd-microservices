@@ -80,6 +80,10 @@ jobs:
     needs: quality
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      # Fake Store blocks GitHub-hosted runners (Cloudflare, HTTP 403), so the system runs
+      # against the local Fake Store stub. Every `docker compose` command below uses both files.
+      COMPOSE_FILE: docker-compose.yml:docker-compose.stub.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,7 +112,7 @@ jobs:
 
       - name: Stop
         if: always()
-        run: docker compose down -v
+        run: docker compose down -v --remove-orphans
 
   images:
     name: Image (${{ matrix.service }})

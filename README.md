@@ -88,6 +88,8 @@ npm run test:smoke         # end-to-end checks through the gateway
 
 Open the API documentation at <http://localhost:3000/docs> and try every endpoint from the browser. Stop with `npm run stack:down`.
 
+**Offline mode.** Fake Store blocks requests from data centers (for example CI runners), and it may be down. `npm run stack:up:stub` runs the same system against a local [Fake Store stub](tools/fake-store-stub/server.mjs) with sample data in Fake Store's format. See [ADR 0019](docs/adr/0019-fake-store-stub-for-hermetic-tests.md).
+
 ### Option B: development mode with hot reload
 
 Stop the Docker stack first (`npm run stack:down`): both use port 3000. Copy the example settings once:
@@ -139,6 +141,7 @@ curl http://localhost:3000/health/services
 | `npm run openapi:lint`     | Lint the OpenAPI contract                         |
 | `npm run secrets:generate` | Create the JWT signing key used by Docker Compose |
 | `npm run stack:up`         | Build and start the whole system in Docker        |
+| `npm run stack:up:stub`    | Same, against the local Fake Store stub (offline) |
 | `npm run stack:logs`       | Follow the logs of every container                |
 | `npm run stack:down`       | Stop the whole system (data is kept)              |
 | `npm run test:smoke`       | End-to-end smoke test against a running system    |
@@ -428,7 +431,7 @@ flowchart LR
         q2 --> q3["tests + coverage<br/>(PGlite and real PostgreSQL)"]
         q3 --> q4["SonarQube Cloud"]
     end
-    quality --> e2e["e2e<br/>Docker Compose + smoke test"]
+    quality --> e2e["e2e<br/>Docker Compose + Fake Store stub<br/>+ smoke test"]
     quality --> images["images × 4<br/>amd64 + arm64, SBOM"]
     images -- "main only" --> ghcr[("GitHub Container Registry")]
 ```
@@ -465,6 +468,7 @@ flowchart LR
 | [0016](docs/adr/0016-container-images-and-compose.md)                   | Container images and local orchestration                         |
 | [0017](docs/adr/0017-openapi-contract-first.md)                         | Contract-first OpenAPI for the public API                        |
 | [0018](docs/adr/0018-ci-pipeline.md)                                    | Continuous integration pipeline                                  |
+| [0019](docs/adr/0019-fake-store-stub-for-hermetic-tests.md)             | Fake Store stub for tests in data centers                        |
 
 ## License
 

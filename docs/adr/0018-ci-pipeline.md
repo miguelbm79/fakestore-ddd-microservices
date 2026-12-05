@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-05
+- Amended by: [ADR 0019](0019-fake-store-stub-for-hermetic-tests.md) (the e2e job uses a Fake Store stub)
 
 ## Context
 
