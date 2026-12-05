@@ -16,5 +16,9 @@ docs
 secrets
 **/*.md
 **/test
+**/e2e
 **/vitest.config.ts
+**/playwright.config.ts
+**/playwright-report
+**/test-results
 **/*.log

@@ -1,4 +1,6 @@
-# The whole system in containers: PostgreSQL + 4 Node.js services. Only the gateway is public.
+# The whole system in containers: PostgreSQL, 4 Node.js services and the web app (nginx).
+# The web app is the public entry point (http://localhost:8080): it serves the Vue app and
+# forwards /api to the gateway. The gateway is published on the loopback interface only.
 #
 #   npm run secrets:generate          # once: creates secrets/jwt-private-key.pem
 #   npm run stack:up                  # build images and start everything (waits until healthy)
@@ -8,12 +10,11 @@
 #   npm run db:up
 #
 # Optional overrides (shell variables or a .env file next to this one):
-#   GATEWAY_PORT, CORS_ALLOWED_ORIGINS, FAKE_STORE_BASE_URL, IMAGE_REGISTRY, IMAGE_TAG
+#   WEB_PORT, GATEWAY_PORT, CORS_ALLOWED_ORIGINS, FAKE_STORE_BASE_URL, IMAGE_REGISTRY, IMAGE_TAG
 name: fakestore
 
-# Settings shared by every Node.js service (YAML anchor, merged with <<).
-x-node-service: &node-service
-  init: true # tiny init process as PID 1: forwards signals and reaps zombies
+# Hardening shared by every container we build (YAML anchors, merged with <<).
+x-hardened: &hardened
   restart: unless-stopped
   read_only: true # the container cannot modify its own files
   tmpfs:
@@ -22,12 +23,16 @@ x-node-service: &node-service
     - ALL # no Linux capabilities are needed to listen on ports above 1024
   security_opt:
     - no-new-privileges:true
-  mem_limit: 256m
   logging:
     driver: json-file
     options:
       max-size: 10m
       max-file: '3'
+
+x-node-service: &node-service
+  <<: *hardened
+  init: true # tiny init process as PID 1: forwards signals and reaps zombies
+  mem_limit: 256m
 
 x-node-environment: &node-environment
   NODE_ENV: production
@@ -116,14 +121,31 @@ services:
       IDENTITY_SERVICE_URL: http://identity-service:3003
       JWT_JWKS_URL: http://identity-service:3003/.well-known/jwks.json
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      # One proxy (the web container's nginx) sits in front: rate limits use the client's IP
+      # from X-Forwarded-For. Safe because the gateway is not reachable from outside this host.
+      TRUST_PROXY_HOPS: 1
     ports:
-      - '${GATEWAY_PORT:-3000}:3000'
+      # Loopback only: for npm run dev:web, the smoke test and API tools on this machine.
+      - '127.0.0.1:${GATEWAY_PORT:-3000}:3000'
     depends_on:
       catalog-service:
         condition: service_healthy
       identity-service:
         condition: service_healthy
       cart-service:
+        condition: service_healthy
+
+  web:
+    <<: *hardened
+    image: ${IMAGE_REGISTRY:-fakestore}/web:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    mem_limit: 64m
+    ports:
+      - '${WEB_PORT:-8080}:8080'
+    depends_on:
+      api-gateway:
         condition: service_healthy
 
 secrets:
