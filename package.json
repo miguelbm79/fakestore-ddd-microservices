@@ -21,6 +21,7 @@
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "test:smoke": "node scripts/smoke-test.mjs",
     "test:e2e": "npm run test:e2e -w @fakestore/web",
+    "test:e2e:install": "npm run test:e2e:install -w @fakestore/web",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

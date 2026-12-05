@@ -99,8 +99,10 @@ jobs:
       - run: npm ci --ignore-scripts
 
       # The browser and the system libraries it needs, at the version @playwright/test expects.
+      # An npm script runs the Playwright CLI already locked in package-lock.json; npx could
+      # download an unpinned package instead (SonarQube githubactions:S6505 and S8543).
       - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
+        run: npm run test:e2e:install -w @fakestore/web -- --with-deps
 
       - name: Create a throwaway JWT signing key
         run: |

@@ -91,7 +91,7 @@ npm run test:smoke         # end-to-end checks through the gateway
 
 Open the store at <http://localhost:8080> and sign in with the demo account `mor_2314` / `83r5^_` (the login page can fill it in). The API documentation is at <http://localhost:8080/docs>. Stop with `npm run stack:down`.
 
-Browser tests expect the stub's sample data, so run them against the offline stack: `npm run stack:up:stub`, `npx playwright install chromium` once, then `npm run test:e2e`.
+Browser tests expect the stub's sample data, so run them against the offline stack: `npm run stack:up:stub`, `npm run test:e2e:install` once (downloads Chromium for Playwright), then `npm run test:e2e`.
 
 **Offline mode.** Fake Store blocks requests from data centers (for example CI runners), and it may be down. `npm run stack:up:stub` runs the same system against a local [Fake Store stub](tools/fake-store-stub/server.mjs) with sample data in Fake Store's format. See [ADR 0019](docs/adr/0019-fake-store-stub-for-hermetic-tests.md).
 
@@ -152,6 +152,7 @@ curl http://localhost:3000/health/services
 | `npm run stack:down`       | Stop the whole system (data is kept)               |
 | `npm run test:smoke`       | End-to-end smoke test against a running system     |
 | `npm run test:e2e`         | Browser tests (Playwright + axe) against the stack |
+| `npm run test:e2e:install` | Download the browser the Playwright tests use      |
 | `npm run dev:web`          | Web app with hot reload on port 5173               |
 | `npm run api:types`        | Regenerate the web app's API types from OpenAPI    |
 
