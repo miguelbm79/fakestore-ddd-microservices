@@ -1,0 +1,14 @@
+# Production in offline mode (FAKE_STORE_MODE=stub): the Fake Store stub gets the same restart
+# policy and logging as the other containers. Fake Store blocks AWS addresses too (ADR 0019).
+services:
+  fake-store:
+    restart: unless-stopped
+    mem_limit: 64m
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:-us-east-2}
+        awslogs-group: /fakestore/app
+        tag: '{{.Name}}'
+        mode: non-blocking
+        max-buffer-size: 4m

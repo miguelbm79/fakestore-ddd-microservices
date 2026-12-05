@@ -1,0 +1,57 @@
+# Production on the EC2 host, applied on top of docker-compose.yml by infra/deploy/deploy.sh.
+# Images come from ECR (IMAGE_REGISTRY, IMAGE_TAG), secrets from SSM Parameter Store, logs go to
+# CloudWatch, and PostgreSQL keeps its data on the separate EBS volume.
+
+x-cloudwatch-options: &cloudwatch-options
+  awslogs-region: ${AWS_REGION:-us-east-2}
+  awslogs-group: /fakestore/app
+  tag: '{{.Name}}' # one log stream per container
+  mode: non-blocking # a CloudWatch hiccup never blocks the app
+  max-buffer-size: 4m
+
+services:
+  postgres:
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    ports: !reset [] # reachable only from the Compose network
+    logging: !override
+      driver: awslogs
+      options: *cloudwatch-options
+
+  catalog-service:
+    logging: !override
+      driver: awslogs
+      options: *cloudwatch-options
+
+  identity-service:
+    logging: !override
+      driver: awslogs
+      options: *cloudwatch-options
+
+  cart-service:
+    environment:
+      DATABASE_URL: postgresql://cart:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/cart
+    logging: !override
+      driver: awslogs
+      options: *cloudwatch-options
+
+  api-gateway:
+    logging: !override
+      driver: awslogs
+      options: *cloudwatch-options
+
+  web:
+    volumes:
+      - ./infra/deploy/nginx/cloudfront.conf:/etc/nginx/snippets/edge/cloudfront.conf:ro
+    logging: !override
+      driver: awslogs
+      options: *cloudwatch-options
+
+volumes:
+  postgres-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /var/lib/fakestore/postgres # mounted from the data volume (see the user data)
