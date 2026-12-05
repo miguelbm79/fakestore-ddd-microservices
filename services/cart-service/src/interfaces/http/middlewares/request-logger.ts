@@ -4,7 +4,7 @@ import type { RequestHandler } from 'express';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 
-export const REQUEST_ID_HEADER = 'x-request-id';
+import { REQUEST_ID_HEADER } from '../../../shared/request-context.js';
 
 /** Only trust incoming ids with a safe shape, to avoid log injection. */
 const SAFE_REQUEST_ID = /^[\w-]{8,64}$/;

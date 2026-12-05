@@ -4,6 +4,9 @@ export interface RequestContext {
   readonly requestId: string;
 }
 
+/** Correlation header shared by every service. */
+export const REQUEST_ID_HEADER = 'x-request-id';
+
 const storage = new AsyncLocalStorage<RequestContext>();
 
 /**

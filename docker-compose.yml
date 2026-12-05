@@ -1,0 +1,31 @@
+# Local development infrastructure.
+# Phase 3: PostgreSQL for cart-service. The services themselves are containerized in Phase 5.
+#
+#   docker compose up -d postgres     # start
+#   docker compose down               # stop (data is kept in the named volume)
+#   docker compose down -v            # stop and delete the data
+name: fakestore
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: fakestore-postgres
+    environment:
+      POSTGRES_DB: cart
+      POSTGRES_USER: cart
+      # Development-only credentials; real environments inject secrets instead.
+      POSTGRES_PASSWORD: cart
+    ports:
+      # Host port 5433 avoids clashing with a PostgreSQL already installed on 5432.
+      - '5433:5432'
+    volumes:
+      # PostgreSQL 18+ images expect the volume at /var/lib/postgresql (not .../data).
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U cart -d cart']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
