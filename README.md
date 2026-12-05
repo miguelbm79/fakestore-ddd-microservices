@@ -70,7 +70,7 @@ Technical building blocks every service needs live in one workspace package, [`p
 - **CI/CD:** GitHub Actions, SonarQube Cloud (coverage and quality gate), GitHub Container Registry, Dependabot
 - **Web:** Vue 3 (`<script setup>`), Vue Router, Pinia, vue-i18n (English and Spanish), Tailwind CSS 4, Vite, typed API client generated from OpenAPI (`openapi-typescript` + `openapi-fetch`), nginx
 - **Web testing:** Vitest, Vue Test Utils, Mock Service Worker, Playwright, axe-core (WCAG 2.2 AA)
-- **Planned:** AWS deployment
+- **Cloud:** AWS (EC2 Graviton, CloudFront, ECR, S3, Systems Manager, CloudWatch, Budgets), Terraform, GitHub OIDC (no access keys)
 
 ## Getting started
 
@@ -458,7 +458,7 @@ The web app has its own [`Dockerfile`](apps/web/Dockerfile): Node builds the sta
 
 **Compose.** [`docker-compose.yml`](docker-compose.yml) starts PostgreSQL, the four services and the web app in dependency order. The web app (port 8080) is the public entry point; the gateway is published on `127.0.0.1` only, for local tools. Every container we build has a read-only file system, no Linux capabilities, a memory limit and rotated logs. The JWT key is a Docker secret, never an environment variable.
 
-**Pipeline.** Every push and pull request runs [`ci.yml`](.github/workflows/ci.yml). See [ADR 0018](docs/adr/0018-ci-pipeline.md).
+**Pipeline.** Every push and pull request runs [`ci.yml`](.github/workflows/ci.yml); every green push to `main` ends with a deployment to AWS that waits for an approval. See [ADR 0018](docs/adr/0018-ci-pipeline.md) and [ADR 0024](docs/adr/0024-infrastructure-as-code-and-continuous-delivery.md).
 
 ```mermaid
 flowchart LR
@@ -469,10 +469,17 @@ flowchart LR
         q2 --> q3["tests + coverage<br/>(PGlite and real PostgreSQL)"]
         q3 --> q4["SonarQube Cloud"]
     end
+    push --> infra["infrastructure<br/>terraform fmt · validate<br/>ShellCheck"]
     quality --> e2e["e2e<br/>Docker Compose + Fake Store stub<br/>smoke test + Playwright + axe"]
     quality --> images["images × 5<br/>amd64 + arm64, SBOM"]
     images -- "main only" --> ghcr[("GitHub Container Registry")]
+    e2e & images & infra -- "main only" --> approval{{"approval<br/>(production)"}}
+    approval --> deploy["deploy<br/>Terraform · GHCR → ECR<br/>SSM Run Command · verify"]
 ```
+
+## Deployment (AWS)
+
+The store runs on AWS: one Graviton EC2 instance with the same Docker Compose stack, behind CloudFront for HTTPS. Terraform describes the environment, and GitHub Actions deploys each approved commit with short-lived OIDC credentials, promoting the exact images CI tested and rolling back automatically if they are unhealthy. Setup, operations and costs (about USD 19 per month): [infra/README.md](infra/README.md). Decisions: [ADR 0023](docs/adr/0023-aws-deployment-topology.md) and [ADR 0024](docs/adr/0024-infrastructure-as-code-and-continuous-delivery.md).
 
 ## Roadmap
 
@@ -482,7 +489,7 @@ flowchart LR
 - [x] **Phase 4 — Identity and API gateway:** login, JWT, routing, rate limiting
 - [x] **Phase 5 — Containers and CI/CD:** shared chassis, Docker, Docker Compose, GitHub Actions, SonarQube Cloud, OpenAPI
 - [x] **Phase 6 — Web app:** Vue 3 storefront, English and Spanish, dark mode, accessibility checks, Playwright, nginx
-- [ ] **Phase 7 — Cloud:** deployment to AWS
+- [ ] **Phase 7 — Cloud:** AWS with Terraform, CloudFront and continuous delivery (first deployment pending)
 
 ## Architecture decision records
 
@@ -510,6 +517,8 @@ flowchart LR
 | [0020](docs/adr/0020-web-app-architecture.md)                           | Web app architecture                                             |
 | [0021](docs/adr/0021-access-token-storage-in-the-browser.md)            | Access token storage in the browser                              |
 | [0022](docs/adr/0022-same-origin-delivery-with-nginx.md)                | Same-origin delivery of the web app with nginx                   |
+| [0023](docs/adr/0023-aws-deployment-topology.md)                        | AWS deployment topology                                          |
+| [0024](docs/adr/0024-infrastructure-as-code-and-continuous-delivery.md) | Infrastructure as code and continuous delivery                   |
 
 ## License
 
