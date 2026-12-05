@@ -71,7 +71,7 @@ Technical building blocks every service needs live in one workspace package, [`p
 
 ## Getting started
 
-Requirements: Node.js 22.15 or newer (see `.nvmrc`), npm and Docker.
+Requirements: Node.js 26 (see `.nvmrc`), npm and Docker.
 
 ```bash
 npm install
